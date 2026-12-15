@@ -1,0 +1,104 @@
+name: Sync Upstream
+
+on:
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Sync upstream main
+    if: github.repository != 'pingdotgg/t3code'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      UPSTREAM_URL: https://github.com/pingdotgg/t3code.git
+      UPSTREAM_BRANCH: main
+      MIRROR_BRANCH: upstream-main
+      TARGET_BRANCH: main
+      SYNC_PR_BRANCH: sync/upstream
+      GH_TOKEN: ${{ secrets.UPSTREAM_SYNC_TOKEN || secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Checkout target branch
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ secrets.UPSTREAM_SYNC_TOKEN || secrets.GITHUB_TOKEN }}
+
+      - name: Fetch upstream and sync
+        run: |
+          set -euo pipefail
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git remote add upstream "$UPSTREAM_URL"
+          git fetch upstream "$UPSTREAM_BRANCH"
+
+          # Keep an untouched mirror of upstream/main for easy diffing.
+          git push origin "refs/remotes/upstream/$UPSTREAM_BRANCH:refs/heads/$MIRROR_BRANCH"
+
+          if git merge-base --is-ancestor "upstream/$UPSTREAM_BRANCH" HEAD; then
+            echo "Already up to date with upstream/$UPSTREAM_BRANCH."
+            exit 0
+          fi
+
+          if git merge --no-edit "upstream/$UPSTREAM_BRANCH"; then
+            git push origin "HEAD:$TARGET_BRANCH"
+            echo "Merged upstream/$UPSTREAM_BRANCH cleanly into $TARGET_BRANCH."
+
+            # Clean up any previously opened conflict PR now that main is synced.
+            existing_pr=$(gh pr list --head "$SYNC_PR_BRANCH" --base "$TARGET_BRANCH" --state open --json number --jq '.[0].number // empty')
+            if [ -n "$existing_pr" ]; then
+              gh pr close "$existing_pr" --comment "Superseded by clean upstream sync on \`$TARGET_BRANCH\`." --delete-branch
+            fi
+            exit 0
+          fi
+
+          # Merge had conflicts: abort, push upstream head to sync branch, and open/update a PR.
+          conflicts=$(git diff --name-only --diff-filter=U | sed 's/^/- `/' | sed 's/$/`/')
+          git merge --abort
+
+          git push --force origin "refs/remotes/upstream/$UPSTREAM_BRANCH:refs/heads/$SYNC_PR_BRANCH"
+
+          upstream_sha=$(git rev-parse --short "upstream/$UPSTREAM_BRANCH")
+          pr_body=$(cat <<EOF
+          Automatic merge of \`upstream/$UPSTREAM_BRANCH\` (\`$upstream_sha\`) into \`$TARGET_BRANCH\` encountered merge conflicts and requires manual resolution.
+
+          ### Conflicted files
+          $conflicts
+
+          ### Resolve locally
+          \`\`\`bash
+          git fetch origin
+          git checkout $TARGET_BRANCH
+          git pull origin $TARGET_BRANCH
+          git merge origin/$MIRROR_BRANCH
+          # resolve conflicts, then:
+          git commit
+          git push origin $TARGET_BRANCH
+          \`\`\`
+          EOF
+          )
+
+          existing_pr=$(gh pr list --head "$SYNC_PR_BRANCH" --base "$TARGET_BRANCH" --state open --json number --jq '.[0].number // empty')
+          if [ -n "$existing_pr" ]; then
+            gh pr edit "$existing_pr" --body "$pr_body"
+            echo "::warning::Updated upstream sync PR #$existing_pr with latest conflicts."
+          else
+            gh pr create \
+              --base "$TARGET_BRANCH" \
+              --head "$SYNC_PR_BRANCH" \
+              --title "chore: sync upstream $UPSTREAM_BRANCH" \
+              --body "$pr_body"
+            echo "::warning::Opened upstream sync PR for manual conflict resolution."
+          fi
