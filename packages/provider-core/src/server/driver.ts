@@ -8,6 +8,8 @@ import type {
   ProviderDriverKind,
   ResolvedProviderInstanceEnvironment,
   ProviderInstanceId,
+  ProviderListArtifactsResult,
+  ProviderReadArtifactResult,
   ProviderRuntimeModeLimit,
   ServerProvider,
   ServerProviderWorkspaceSnapshot,
@@ -73,6 +75,16 @@ export interface ProviderInstance {
   readonly consumeResetCredit?: (
     creditId: string | undefined,
   ) => Effect.Effect<ProviderConsumeResetCreditOutcome, ProviderDriverError>;
+  /**
+   * Pages the signed-in account hosts. Runs only on a person's request: it may start the provider.
+   * The snapshot's `browsesArtifacts` says whether the current login is likely to have any.
+   */
+  readonly artifacts?: {
+    readonly list: Effect.Effect<ProviderListArtifactsResult, ProviderDriverError>;
+    readonly read: (
+      artifactId: string,
+    ) => Effect.Effect<ProviderReadArtifactResult, ProviderDriverError>;
+  };
   readonly orchestrationAdapter: ProviderAdapter.ProviderAdapter["Service"];
   readonly textGeneration: ProviderTextGeneration;
   /** Its text generation can investigate a checkout read-only, which review guides need. */

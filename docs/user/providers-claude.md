@@ -60,6 +60,15 @@ When the [Claude in Chrome extension](https://code.claude.com/docs/en/chrome) is
 - Turning off **Settings → Browser → Agent browser access** only stops T3 Code from turning it on automatically. Your explicit Claude in Chrome settings still apply. Project settings cannot turn it on.
 - Claude acts on sites under your normal Claude permissions. Your permission mode and rules decide when it asks first.
 
+## Claude Artifacts
+
+On web and desktop, open the right panel in a thread and choose **Claude Artifacts** to browse the pages and documents in your Claude account: your own and those shared with you. It works whichever provider and model the thread uses.
+
+- You need a Claude subscription sign-in (`/login`) on the machine that runs the thread. The entry is unavailable for API keys, Bedrock, and custom endpoints.
+- A self-contained page opens in the panel. Links inside it do nothing there; use the buttons above the page to open it on claude.ai.
+- Docs, Slides, Sheets, Design, and Whiteboard artifacts open on claude.ai instead, as do pages that use connectors or saved data, or that load files only claude.ai serves. Choose **Open in T3 browser** or **Open in system browser**.
+- With several eligible Claude instances, pick the account above the list.
+
 ## OpenRouter and local routers
 
 Create a separate Claude instance with its own config directory (e.g. `~/.claude_openrouter`, after running `/logout` if it had a cached Anthropic login) and set **Environment variables**:

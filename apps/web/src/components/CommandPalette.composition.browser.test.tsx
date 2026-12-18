@@ -108,6 +108,7 @@ vi.mock("../state/use-atom-query-runner", () => ({
 }));
 vi.mock("../state/environments", async (original) => ({
   ...(await original<typeof import("../state/environments")>()),
+  useEnvironmentProvidersIgnoringCheckedAt: () => new Map(),
   useEnvironments: () => ({
     environments: [
       {
