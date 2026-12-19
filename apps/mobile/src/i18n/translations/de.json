@@ -6160,6 +6160,46 @@
       }
     ]
   ],
+  "88aff73f3fd03946": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Claude Artifact gelesen"],
+        "other": [["count"], " Claude Artifacts gelesen"]
+      }
+    ]
+  ],
+  "6ac8259320baf012": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Versucht, ", ["count"], " Claude Artifact zu lesen"],
+        "other": ["Versucht, ", ["count"], " Claude Artifacts zu lesen"]
+      }
+    ]
+  ],
+  "e5f7a243afc283a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Claude Artifact bearbeitet"],
+        "other": [["count"], " Claude Artifacts bearbeitet"]
+      }
+    ]
+  ],
+  "a1aa3d0f66832e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Versucht, ", ["count"], " Claude Artifact zu bearbeiten"],
+        "other": ["Versucht, ", ["count"], " Claude Artifacts zu bearbeiten"]
+      }
+    ]
+  ],
   "5c1b76d71d997bd9": [
     [
       "count",

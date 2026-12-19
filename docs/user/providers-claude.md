@@ -69,6 +69,17 @@ On web and desktop, open the right panel in a thread and choose **Claude Artifac
 - Docs, Slides, Sheets, Design, and Whiteboard artifacts open on claude.ai instead, as do pages that use connectors or saved data, or that load files only claude.ai serves. Choose **Open in T3 browser** or **Open in system browser**.
 - With several eligible Claude instances, pick the account above the list.
 
+### Use an artifact in a chat
+
+Choose **Add to chat** on an artifact to attach it to your message. The agent then reads the page itself, whichever provider the thread runs on.
+
+- An agent reaches only artifacts you attach, or whose claude.ai link you paste, in that thread. A link an agent, a scheduled task, or a guest sends does not count.
+- Ask the agent to change the page and it replaces text in it. The edit is live on claude.ai at once and T3 Code cannot undo it; restore an older version on claude.ai.
+- In **Full access** the agent edits without asking. In other modes you approve each edit first; a provider that cannot show that request is told to ask you for Full access. Plan mode never edits.
+- An agent can change only a private, single-file page you own. Shared artifacts, and those T3 Code opens on claude.ai, stay read-only here.
+- The panel does not follow an agent's edit. Choose **Refresh artifact** above the page to see it.
+- Claude subscription threads use Claude's own artifact tools, under that thread's permissions.
+
 ## OpenRouter and local routers
 
 Create a separate Claude instance with its own config directory (e.g. `~/.claude_openrouter`, after running `/logout` if it had a cached Anthropic login) and set **Environment variables**:

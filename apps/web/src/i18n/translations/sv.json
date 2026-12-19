@@ -1683,6 +1683,46 @@
       }
     ]
   ],
+  "88aff73f3fd03946": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Läste ", ["count"], " Claude Artifact"],
+        "other": ["Läste ", ["count"], " Claude Artifacts"]
+      }
+    ]
+  ],
+  "6ac8259320baf012": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Försökte läsa ", ["count"], " Claude Artifact"],
+        "other": ["Försökte läsa ", ["count"], " Claude Artifacts"]
+      }
+    ]
+  ],
+  "e5f7a243afc283a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Redigerade ", ["count"], " Claude Artifact"],
+        "other": ["Redigerade ", ["count"], " Claude Artifacts"]
+      }
+    ]
+  ],
+  "a1aa3d0f66832e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Försökte redigera ", ["count"], " Claude Artifact"],
+        "other": ["Försökte redigera ", ["count"], " Claude Artifacts"]
+      }
+    ]
+  ],
   "5c1b76d71d997bd9": [
     [
       "count",
@@ -11328,6 +11368,9 @@
   "e72703927086da32": "Kopiering av ögonblicksbilder kräver en säker webbläsaranslutning.",
   "e23a337ce7f03a2c": "Öppna i systemets webbläsare",
   "9c774c025c34022c": "Namnlös",
+  "20135205dc9d63a0": ["Claude Artifact, ", ["title"]],
+  "03449d86db2bbcba": "Claude Artifact, öppnas på claude.ai",
+  "6cf280f36e25ac88": "Claude Artifact",
   "d61b52375e3be4c0": "Öppnas på claude.ai",
   "518173459abbb666": "Claude-konto",
   "192ca4517b987df4": "Uppdatera artefakter",
@@ -13751,6 +13794,7 @@
   "ee8fea312048071b": "Den här artefakten använder kopplingar eller sparade data som bara fungerar på claude.ai.",
   "44652359f832c18e": "Den här artefakten läser in filer som bara claude.ai tillhandahåller.",
   "9eaa2c9efa568461": "Den här artefakten är för stor för att visas här.",
+  "dd9ea566c91b1f9d": "Uppdatera artefakt",
   "ef327596025a8dba": "Artefakt",
   "0b3f9bbc9ea25888": "Läser in artefakt",
   "0d672a2f1d538f49": "Kunde inte läsa in den här artefakten",

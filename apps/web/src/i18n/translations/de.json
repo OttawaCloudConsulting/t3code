@@ -1693,6 +1693,46 @@
       }
     ]
   ],
+  "88aff73f3fd03946": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Claude Artifact gelesen"],
+        "other": [["count"], " Claude Artifacts gelesen"]
+      }
+    ]
+  ],
+  "6ac8259320baf012": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Versucht, ", ["count"], " Claude Artifact zu lesen"],
+        "other": ["Versucht, ", ["count"], " Claude Artifacts zu lesen"]
+      }
+    ]
+  ],
+  "e5f7a243afc283a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Claude Artifact bearbeitet"],
+        "other": [["count"], " Claude Artifacts bearbeitet"]
+      }
+    ]
+  ],
+  "a1aa3d0f66832e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Versucht, ", ["count"], " Claude Artifact zu bearbeiten"],
+        "other": ["Versucht, ", ["count"], " Claude Artifacts zu bearbeiten"]
+      }
+    ]
+  ],
   "5c1b76d71d997bd9": [
     [
       "count",
@@ -11502,6 +11542,9 @@
   "e72703927086da32": "Das Kopieren von Snapshots erfordert eine sichere Browserverbindung.",
   "e23a337ce7f03a2c": "Im Systembrowser öffnen",
   "9c774c025c34022c": "Ohne Titel",
+  "20135205dc9d63a0": ["Claude Artifact, ", ["title"]],
+  "03449d86db2bbcba": "Claude Artifact, wird auf claude.ai geöffnet",
+  "6cf280f36e25ac88": "Claude Artifact",
   "d61b52375e3be4c0": "Wird auf claude.ai geöffnet",
   "518173459abbb666": "Claude-Konto",
   "192ca4517b987df4": "Artefakte aktualisieren",
@@ -13951,6 +13994,7 @@
   "ee8fea312048071b": "Dieses Artefakt nutzt Konnektoren oder gespeicherte Daten, die nur auf claude.ai funktionieren.",
   "44652359f832c18e": "Dieses Artefakt lädt Dateien, die nur claude.ai bereitstellt.",
   "9eaa2c9efa568461": "Dieses Artefakt ist zu groß, um es hier anzuzeigen.",
+  "dd9ea566c91b1f9d": "Artefakt aktualisieren",
   "ef327596025a8dba": "Artefakt",
   "0b3f9bbc9ea25888": "Artefakt wird geladen",
   "0d672a2f1d538f49": "Dieses Artefakt konnte nicht geladen werden",

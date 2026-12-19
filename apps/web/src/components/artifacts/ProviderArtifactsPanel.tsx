@@ -8,13 +8,20 @@ import {
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { providerArtifactDocument } from "@t3tools/shared/providerArtifactDocument";
 import { T, useGT, useMessages } from "gt-react";
-import { ArrowLeftIcon, ExternalLinkIcon, Globe2Icon, UsersIcon } from "lucide-react";
+import {
+  ArrowLeftIcon,
+  ExternalLinkIcon,
+  Globe2Icon,
+  MessageSquarePlusIcon,
+  UsersIcon,
+} from "lucide-react";
 import { useState } from "react";
 
 import { openUrlInPreview } from "~/browser/openFileInPreview";
 import { usePreviewAvailable } from "~/browser/previewRuntime";
 import { useOpenInSystemBrowser } from "~/browser/useOpenInSystemBrowser";
 import { ClaudeAI } from "~/components/Icons";
+import { useComposerHandleContext } from "~/composerHandleContext";
 import { RelativeTime } from "~/components/RelativeTime";
 import { Button } from "~/components/ui/button";
 import {
@@ -83,6 +90,27 @@ function OpenArtifactButton(props: {
       />
       <TooltipPopup>{props.label}</TooltipPopup>
     </Tooltip>
+  );
+}
+
+/** Attaches the artifact to the open chat as a chip the agent can read. */
+function AddArtifactToChatButton(props: { artifact: ArtifactSelection }) {
+  const gt = useGT();
+  const composerRef = useComposerHandleContext();
+  const addToChat = () => {
+    const added = composerRef?.current?.addArtifactContext(props.artifact) ?? false;
+    if (!added) {
+      toastManager.add({
+        type: "error",
+        title: gt`Unable to add to chat`,
+        description: gt`The chat isn't ready to accept input right now.`,
+      });
+    }
+  };
+  return (
+    <OpenArtifactButton label={gt`Add to chat`} compact onClick={addToChat}>
+      <MessageSquarePlusIcon aria-hidden />
+    </OpenArtifactButton>
   );
 }
 
@@ -167,15 +195,19 @@ function RetryButton(props: { onRetry: () => void; refreshing: boolean }) {
   );
 }
 
-function ArtifactRow(props: { artifact: ProviderArtifact; onSelect: () => void }) {
+function ArtifactRow(props: {
+  artifact: ProviderArtifact;
+  selection: ArtifactSelection;
+  onSelect: () => void;
+}) {
   const gt = useGT();
   const { artifact } = props;
   return (
-    <li className="list-none">
+    <li className="group/artifact flex list-none items-center gap-1 rounded-md hover:bg-accent/50 focus-within:bg-accent/50">
       <button
         type="button"
         onClick={props.onSelect}
-        className="flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-left outline-none hover:bg-accent/50 focus-visible:bg-accent/50"
+        className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-left outline-none"
       >
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium text-foreground">
@@ -203,6 +235,9 @@ function ArtifactRow(props: { artifact: ProviderArtifact; onSelect: () => void }
           />
         ) : null}
       </button>
+      <span className="shrink-0 pr-1 opacity-0 group-hover/artifact:opacity-100 group-focus-within/artifact:opacity-100">
+        <AddArtifactToChatButton artifact={props.selection} />
+      </span>
     </li>
   );
 }
@@ -279,21 +314,25 @@ function ArtifactList(props: {
       ) : (
         <ScrollArea scrollFade className="min-h-0 flex-1">
           <ul aria-label={gt`Claude Artifacts`} className="m-0 flex list-none flex-col p-1.5">
-            {artifacts.map((artifact) => (
-              <ArtifactRow
-                key={artifact.id}
-                artifact={artifact}
-                onSelect={() =>
-                  useRightPanelStore.getState().selectArtifact(threadRef, {
-                    instanceId: account.instanceId,
-                    artifactId: artifact.id,
-                    title: artifact.title,
-                    url: artifact.url,
-                    external: artifact.external,
-                  })
-                }
-              />
-            ))}
+            {artifacts.map((artifact) => {
+              const selection = {
+                instanceId: account.instanceId,
+                artifactId: artifact.id,
+                title: artifact.title,
+                url: artifact.url,
+                external: artifact.external,
+              };
+              return (
+                <ArtifactRow
+                  key={artifact.id}
+                  artifact={artifact}
+                  selection={selection}
+                  onSelect={() =>
+                    useRightPanelStore.getState().selectArtifact(threadRef, selection)
+                  }
+                />
+              );
+            })}
           </ul>
           {list.data?.truncated ? (
             <p className="px-3.5 pb-3 text-2xs text-muted-foreground">
@@ -341,6 +380,26 @@ function SelectedArtifact(props: { threadRef: ScopedThreadRef; selected: Artifac
         <span className="min-w-0 flex-1 truncate px-1 text-xs font-medium">
           {selected.title || gt`Untitled`}
         </span>
+        <AddArtifactToChatButton artifact={selected} />
+        {selected.external ? null : (
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  size="icon-xs"
+                  variant="ghost"
+                  aria-label={gt`Refresh artifact`}
+                  onClick={page.refresh}
+                  disabled={page.isPending}
+                  aria-busy={page.isPending}
+                >
+                  <RefreshIcon refreshing={page.isPending} />
+                </Button>
+              }
+            />
+            <TooltipPopup>{gt`Refresh artifact`}</TooltipPopup>
+          </Tooltip>
+        )}
         {html === null ? null : (
           <OpenArtifactButtons compact threadRef={threadRef} url={selected.url} />
         )}

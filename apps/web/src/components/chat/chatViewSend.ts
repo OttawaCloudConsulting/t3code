@@ -359,6 +359,7 @@ export async function rewindToMessage(input: {
     store.addEnvironmentContexts(draftTarget, mentions.environmentContexts, {
       appendReference: false,
     });
+    store.addArtifactContexts(draftTarget, mentions.artifactContexts, { appendReference: false });
     store.addTerminalContexts(
       draftTarget,
       terminalContexts.filter((context) =>
@@ -430,6 +431,14 @@ export function restoreComposerDraft(
     withRestored(
       current?.environmentContexts,
       snapshot.environmentContexts,
+      (record) => record.contextId,
+    ),
+  );
+  store.setArtifactContexts(
+    draftTarget,
+    withRestored(
+      current?.artifactContexts,
+      snapshot.artifactContexts,
       (record) => record.contextId,
     ),
   );

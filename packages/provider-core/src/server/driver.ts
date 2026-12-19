@@ -43,6 +43,11 @@ export type ProviderWorkspaceSnapshot = ServerProvider &
     readonly workspaceModelsPending?: boolean;
   };
 
+export interface ProviderArtifactTranscript {
+  readonly refused: boolean;
+  readonly text: string;
+}
+
 export interface ProviderInstance {
   readonly instanceId: ProviderInstanceId;
   readonly driverKind: ProviderDriverKind;
@@ -84,6 +89,17 @@ export interface ProviderInstance {
     readonly read: (
       artifactId: string,
     ) => Effect.Effect<ProviderReadArtifactResult, ProviderDriverError>;
+    /** The page as an agent reads it, in the provider's own words. */
+    readonly source: (input: {
+      readonly artifact: string;
+      readonly offset?: number | undefined;
+      readonly limit?: number | undefined;
+    }) => Effect.Effect<ProviderArtifactTranscript, ProviderDriverError>;
+    readonly edit: (input: {
+      readonly artifactId: string;
+      readonly baseVersion: string;
+      readonly edits: ReadonlyArray<{ readonly oldText: string; readonly newText: string }>;
+    }) => Effect.Effect<ProviderArtifactTranscript, ProviderDriverError>;
   };
   readonly orchestrationAdapter: ProviderAdapter.ProviderAdapter["Service"];
   readonly textGeneration: ProviderTextGeneration;

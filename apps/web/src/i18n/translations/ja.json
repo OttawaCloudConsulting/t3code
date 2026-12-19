@@ -1561,6 +1561,46 @@
       }
     ]
   ],
+  "88aff73f3fd03946": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " 件の Claude Artifact を読み取りました"],
+        "other": [["count"], " 件の Claude Artifact を読み取りました"]
+      }
+    ]
+  ],
+  "6ac8259320baf012": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " 件の Claude Artifact を読み取ろうとしました"],
+        "other": [["count"], " 件の Claude Artifact を読み取ろうとしました"]
+      }
+    ]
+  ],
+  "e5f7a243afc283a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " 件の Claude Artifact を編集しました"],
+        "other": [["count"], " 件の Claude Artifact を編集しました"]
+      }
+    ]
+  ],
+  "a1aa3d0f66832e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " 件の Claude Artifact を編集しようとしました"],
+        "other": [["count"], " 件の Claude Artifact を編集しようとしました"]
+      }
+    ]
+  ],
   "5c1b76d71d997bd9": [
     [
       "count",
@@ -10850,6 +10890,9 @@
   "e72703927086da32": "スナップショットのコピーには安全なブラウザー接続が必要です。",
   "e23a337ce7f03a2c": "システムのブラウザーで開く",
   "9c774c025c34022c": "無題",
+  "20135205dc9d63a0": ["Claude Artifact、", ["title"]],
+  "03449d86db2bbcba": "Claude Artifact、claude.ai で開きます",
+  "6cf280f36e25ac88": "Claude Artifact",
   "d61b52375e3be4c0": "claude.ai で開きます",
   "518173459abbb666": "Claude アカウント",
   "192ca4517b987df4": "アーティファクトを更新",
@@ -13233,6 +13276,7 @@
   "ee8fea312048071b": "このアーティファクトは、claude.ai でのみ動作するコネクターまたは保存データを使用しています。",
   "44652359f832c18e": "このアーティファクトは、claude.ai だけが配信するファイルを読み込みます。",
   "9eaa2c9efa568461": "このアーティファクトは大きすぎるため、ここには表示できません。",
+  "dd9ea566c91b1f9d": "アーティファクトを更新",
   "ef327596025a8dba": "アーティファクト",
   "0b3f9bbc9ea25888": "アーティファクトを読み込んでいます",
   "0d672a2f1d538f49": "このアーティファクトを読み込めませんでした",

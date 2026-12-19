@@ -470,6 +470,8 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
       list: claudeArtifacts.list.pipe(Effect.mapError(artifactsFailure)),
       read: (artifactId) =>
         claudeArtifacts.read(artifactId).pipe(Effect.mapError(artifactsFailure)),
+      source: (input) => claudeArtifacts.source(input).pipe(Effect.mapError(artifactsFailure)),
+      edit: (input) => claudeArtifacts.edit(input).pipe(Effect.mapError(artifactsFailure)),
     };
 
     // Same rules as Codex: serialised on the config directory that holds the

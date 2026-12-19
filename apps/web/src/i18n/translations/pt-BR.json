@@ -1688,6 +1688,46 @@
       }
     ]
   ],
+  "88aff73f3fd03946": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Claude Artifact lido"],
+        "other": [["count"], " Claude Artifacts lidos"]
+      }
+    ]
+  ],
+  "6ac8259320baf012": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentou ler ", ["count"], " Claude Artifact"],
+        "other": ["Tentou ler ", ["count"], " Claude Artifacts"]
+      }
+    ]
+  ],
+  "e5f7a243afc283a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Claude Artifact editado"],
+        "other": [["count"], " Claude Artifacts editados"]
+      }
+    ]
+  ],
+  "a1aa3d0f66832e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentou editar ", ["count"], " Claude Artifact"],
+        "other": ["Tentou editar ", ["count"], " Claude Artifacts"]
+      }
+    ]
+  ],
   "5c1b76d71d997bd9": [
     [
       "count",
@@ -11403,6 +11443,9 @@
   "e72703927086da32": "Copiar o snapshot exige uma conexão segura no navegador.",
   "e23a337ce7f03a2c": "Abrir no navegador do sistema",
   "9c774c025c34022c": "Sem título",
+  "20135205dc9d63a0": ["Claude Artifact, ", ["title"]],
+  "03449d86db2bbcba": "Claude Artifact, abre em claude.ai",
+  "6cf280f36e25ac88": "Claude Artifact",
   "d61b52375e3be4c0": "Abre em claude.ai",
   "518173459abbb666": "Conta do Claude",
   "192ca4517b987df4": "Atualizar artefatos",
@@ -13849,6 +13892,7 @@
   "ee8fea312048071b": "Este artefato usa conectores ou dados salvos que só funcionam em claude.ai.",
   "44652359f832c18e": "Este artefato carrega arquivos que só o claude.ai fornece.",
   "9eaa2c9efa568461": "Este artefato é grande demais para ser exibido aqui.",
+  "dd9ea566c91b1f9d": "Atualizar artefato",
   "ef327596025a8dba": "Artefato",
   "0b3f9bbc9ea25888": "Carregando artefato",
   "0d672a2f1d538f49": "Não foi possível carregar este artefato",

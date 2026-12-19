@@ -5716,6 +5716,46 @@
       }
     ]
   ],
+  "88aff73f3fd03946": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["已读取 ", ["count"], " 个 Claude Artifact"],
+        "other": ["已读取 ", ["count"], " 个 Claude Artifact"]
+      }
+    ]
+  ],
+  "6ac8259320baf012": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["尝试读取 ", ["count"], " 个 Claude Artifact"],
+        "other": ["尝试读取 ", ["count"], " 个 Claude Artifact"]
+      }
+    ]
+  ],
+  "e5f7a243afc283a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["已编辑 ", ["count"], " 个 Claude Artifact"],
+        "other": ["已编辑 ", ["count"], " 个 Claude Artifact"]
+      }
+    ]
+  ],
+  "a1aa3d0f66832e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["尝试编辑 ", ["count"], " 个 Claude Artifact"],
+        "other": ["尝试编辑 ", ["count"], " 个 Claude Artifact"]
+      }
+    ]
+  ],
   "5c1b76d71d997bd9": [
     [
       "count",

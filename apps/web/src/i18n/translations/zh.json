@@ -1487,6 +1487,46 @@
       }
     ]
   ],
+  "88aff73f3fd03946": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["已读取 ", ["count"], " 个 Claude Artifact"],
+        "other": ["已读取 ", ["count"], " 个 Claude Artifact"]
+      }
+    ]
+  ],
+  "6ac8259320baf012": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["尝试读取 ", ["count"], " 个 Claude Artifact"],
+        "other": ["尝试读取 ", ["count"], " 个 Claude Artifact"]
+      }
+    ]
+  ],
+  "e5f7a243afc283a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["已编辑 ", ["count"], " 个 Claude Artifact"],
+        "other": ["已编辑 ", ["count"], " 个 Claude Artifact"]
+      }
+    ]
+  ],
+  "a1aa3d0f66832e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["尝试编辑 ", ["count"], " 个 Claude Artifact"],
+        "other": ["尝试编辑 ", ["count"], " 个 Claude Artifact"]
+      }
+    ]
+  ],
   "5c1b76d71d997bd9": [
     [
       "count",
@@ -10487,6 +10527,9 @@
   "e72703927086da32": "复制快照需要安全的浏览器连接。",
   "e23a337ce7f03a2c": "在系统浏览器中打开",
   "9c774c025c34022c": "无标题",
+  "20135205dc9d63a0": ["Claude Artifact，", ["title"]],
+  "03449d86db2bbcba": "Claude Artifact，在 claude.ai 上打开",
+  "6cf280f36e25ac88": "Claude Artifact",
   "d61b52375e3be4c0": "在 claude.ai 上打开",
   "518173459abbb666": "Claude 账户",
   "192ca4517b987df4": "刷新工件",
@@ -12810,6 +12853,7 @@
   "ee8fea312048071b": "此工件使用的连接器或已保存数据仅在 claude.ai 上可用。",
   "44652359f832c18e": "此工件加载的文件仅由 claude.ai 提供。",
   "9eaa2c9efa568461": "此工件太大，无法在此显示。",
+  "dd9ea566c91b1f9d": "刷新工件",
   "ef327596025a8dba": "工件",
   "0b3f9bbc9ea25888": "正在加载工件",
   "0d672a2f1d538f49": "无法加载此工件",

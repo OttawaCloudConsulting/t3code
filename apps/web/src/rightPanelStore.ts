@@ -289,6 +289,8 @@ interface RightPanelStoreState {
   ) => void;
   /** Null returns the artifacts tab to its list. */
   selectArtifact: (ref: ScopedThreadRef, selected: ArtifactSelection | null) => void;
+  /** Shows `selected` in the artifacts tab, opening the panel and the tab when needed. */
+  openArtifact: (ref: ScopedThreadRef, selected: ArtifactSelection) => void;
   setPullRequestDetailTab: (
     ref: ScopedThreadRef,
     surfaceId: string,
@@ -1315,6 +1317,21 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
                 : surface,
             ),
           })),
+        ),
+      openArtifact: (ref, selected) =>
+        set((state) =>
+          userAction(state, scopedThreadKey(ref), (current) => {
+            const surface: RightPanelSurface = { id: "artifacts", kind: "artifacts", selected };
+            return upsertSurface(
+              {
+                ...current,
+                surfaces: current.surfaces.map((entry) =>
+                  entry.id === surface.id ? surface : entry,
+                ),
+              },
+              surface,
+            );
+          }),
         ),
       setPullRequestDetailTab: (ref, surfaceId, detailTab) =>
         set((state) => {

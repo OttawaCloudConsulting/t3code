@@ -99,7 +99,7 @@ describe("stepComposerPromptHistory", () => {
     expect(forward(newer!.position, "third")).toEqual({
       position: null,
       prompt: "",
-      mentions: { threadContexts: [], environmentContexts: [] },
+      mentions: { threadContexts: [], environmentContexts: [], artifactContexts: [] },
     });
   });
 

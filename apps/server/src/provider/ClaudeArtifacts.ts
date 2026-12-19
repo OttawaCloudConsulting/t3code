@@ -180,6 +180,61 @@ export function parseClaudeArtifactDocument(
   return undefined;
 }
 
+const ReadSummary = Schema.fromJsonString(
+  Schema.Struct({
+    slug: Schema.String,
+    version: Schema.String,
+    read: Schema.optional(Schema.String),
+    owned_by_user: Schema.optional(Schema.Boolean),
+  }),
+);
+const decodeReadSummary = Schema.decodeUnknownOption(ReadSummary);
+
+/**
+ * What `read_artifact` says about the page, for a decision that must not trust the page. Only the
+ * first block counts, and only when all of it is the summary and the page follows in its own
+ * block: text a page's author wrote can then never stand in for it.
+ */
+function parseClaudeArtifactSummary(result: unknown) {
+  const blocks = textBlocks(result);
+  if (blocks === undefined || !blocks.slice(1).some((block) => DOCUMENT_BLOCK.test(block))) {
+    return undefined;
+  }
+  return Option.getOrUndefined(decodeReadSummary(blocks[0]));
+}
+
+const liveVersion = (version: string) => version.replace(/#part$/, "");
+
+/**
+ * Why T3 Code will not change an artifact, or undefined when it may. An edit publishes at once,
+ * outside any checkpoint, so the page must be the user's alone, plain, and at the version the
+ * agent read.
+ */
+export function claudeArtifactEditRefusal(input: {
+  readonly page: unknown;
+  readonly declaration: unknown;
+  readonly files: unknown;
+  readonly baseVersion: string;
+}) {
+  const summary = parseClaudeArtifactSummary(input.page);
+  if (summary === undefined) {
+    return "This artifact cannot be edited here: it is not a plain page T3 Code can read.";
+  }
+  if (summary.owned_by_user !== true || summary.read !== "owner") {
+    return "Not edited: only a private artifact the user owns can be changed from T3 Code. This one is shared or belongs to someone else.";
+  }
+  if (liveVersion(summary.version) !== liveVersion(input.baseVersion)) {
+    return `Not edited: the artifact is now at version ${liveVersion(summary.version)}. Read it again and edit from that version.`;
+  }
+  if (
+    claudeArtifactFileCount(input.files) !== 1 ||
+    claudeArtifactDeclaresCapabilities(input.declaration) !== false
+  ) {
+    return "Not edited: only a plain one-file page can be changed from T3 Code. This one has more files, or uses connectors or saved data.";
+  }
+  return undefined;
+}
+
 /**
  * Reads the signed-in account's artifacts through Claude Code's own artifacts server, without a
  * model turn. Claude Code serves it only to a recognised entrypoint with its built-in tools on and
@@ -326,5 +381,58 @@ export const makeClaudeArtifacts = Effect.fn("makeClaudeArtifacts")(function* (i
     return document === undefined ? yield* unreadable : document;
   });
 
-  return { list, read };
+  /** A tool's own words for an agent, refusals included: they name the fix, as a stale version does. */
+  const transcript = (result: unknown) => {
+    const decoded = decodeToolResult(result);
+    if (Option.isNone(decoded)) return unreadable;
+    return Effect.succeed({
+      refused: decoded.value.isError === true,
+      text: decoded.value.content.flatMap((block) => block.text ?? []).join("\n"),
+    });
+  };
+
+  const source = (input: {
+    readonly artifact: string;
+    readonly offset?: number | undefined;
+    readonly limit?: number | undefined;
+  }) =>
+    call("read_artifact", {
+      slug: input.artifact,
+      ...(input.offset === undefined ? {} : { offset: input.offset }),
+      ...(input.limit === undefined ? {} : { limit: input.limit }),
+    }).pipe(Effect.flatMap(transcript));
+
+  /**
+   * `shared_live` is never sent: Anthropic's server then refuses a page other people can see,
+   * should the checks here ever miss one.
+   */
+  const edit = Effect.fn("ClaudeArtifacts.edit")(function* (input: {
+    readonly artifactId: string;
+    readonly baseVersion: string;
+    readonly edits: ReadonlyArray<{ readonly oldText: string; readonly newText: string }>;
+  }) {
+    const slug = { slug: input.artifactId };
+    const [page, declaration, files] = yield* Effect.all(
+      [
+        call("read_artifact", { ...slug, limit: 1 }),
+        call("read_declaration", slug),
+        call("list_files", slug),
+      ],
+      { concurrency: "unbounded" },
+    );
+    const refusal = claudeArtifactEditRefusal({
+      page,
+      declaration,
+      files,
+      baseVersion: input.baseVersion,
+    });
+    if (refusal !== undefined) return { refused: true, text: refusal };
+    return yield* call("edit_version", {
+      ...slug,
+      base_version: input.baseVersion,
+      edits: input.edits.map(({ oldText, newText }) => ({ old_text: oldText, new_text: newText })),
+    }).pipe(Effect.flatMap(transcript));
+  });
+
+  return { list, read, source, edit };
 });

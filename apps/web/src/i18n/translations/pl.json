@@ -1941,6 +1941,54 @@
       }
     ]
   ],
+  "88aff73f3fd03946": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Odczytano ", ["count"], " Claude Artifacts"],
+        "many": ["Odczytano ", ["count"], " Claude Artifacts"],
+        "one": ["Odczytano ", ["count"], " Claude Artifact"],
+        "other": ["Odczytano ", ["count"], " Claude Artifacts"]
+      }
+    ]
+  ],
+  "6ac8259320baf012": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Próbowano odczytać ", ["count"], " Claude Artifacts"],
+        "many": ["Próbowano odczytać ", ["count"], " Claude Artifacts"],
+        "one": ["Próbowano odczytać ", ["count"], " Claude Artifact"],
+        "other": ["Próbowano odczytać ", ["count"], " Claude Artifacts"]
+      }
+    ]
+  ],
+  "e5f7a243afc283a1": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Edytowano ", ["count"], " Claude Artifacts"],
+        "many": ["Edytowano ", ["count"], " Claude Artifacts"],
+        "one": ["Edytowano ", ["count"], " Claude Artifact"],
+        "other": ["Edytowano ", ["count"], " Claude Artifacts"]
+      }
+    ]
+  ],
+  "a1aa3d0f66832e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Próbowano edytować ", ["count"], " Claude Artifacts"],
+        "many": ["Próbowano edytować ", ["count"], " Claude Artifacts"],
+        "one": ["Próbowano edytować ", ["count"], " Claude Artifact"],
+        "other": ["Próbowano edytować ", ["count"], " Claude Artifacts"]
+      }
+    ]
+  ],
   "5c1b76d71d997bd9": [
     [
       "count",
@@ -12409,6 +12457,9 @@
   "e72703927086da32": "Kopiowanie migawki wymaga bezpiecznego połączenia przeglądarki.",
   "e23a337ce7f03a2c": "Otwórz w przeglądarce systemowej",
   "9c774c025c34022c": "Bez tytułu",
+  "20135205dc9d63a0": ["Claude Artifact, ", ["title"]],
+  "03449d86db2bbcba": "Claude Artifact, otwiera się w claude.ai",
+  "6cf280f36e25ac88": "Claude Artifact",
   "d61b52375e3be4c0": "Otwiera się na claude.ai",
   "518173459abbb666": "Konto Claude",
   "192ca4517b987df4": "Odśwież artefakty",
@@ -14959,6 +15010,7 @@
   "ee8fea312048071b": "Ten artefakt korzysta z konektorów lub zapisanych danych, które działają tylko na claude.ai.",
   "44652359f832c18e": "Ten artefakt wczytuje pliki, które udostępnia tylko claude.ai.",
   "9eaa2c9efa568461": "Ten artefakt jest zbyt duży, aby go tutaj wyświetlić.",
+  "dd9ea566c91b1f9d": "Odśwież artefakt",
   "ef327596025a8dba": "Artefakt",
   "0b3f9bbc9ea25888": "Wczytywanie artefaktu",
   "0d672a2f1d538f49": "Nie udało się wczytać tego artefaktu",
