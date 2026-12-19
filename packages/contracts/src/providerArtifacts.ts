@@ -40,10 +40,15 @@ export type ProviderReadArtifactInput = typeof ProviderReadArtifactInput.Type;
  * sandboxed frame. `external` pages need the provider's own site, which holds their runtime.
  */
 export const ProviderReadArtifactResult = Schema.Union([
-  Schema.Struct({ kind: Schema.Literal("document"), html: Schema.String }),
+  Schema.Struct({
+    kind: Schema.Literal("document"),
+    html: Schema.String,
+    /** A still picture of an artifact whose own editor does not run here: show it with scripts off. */
+    inert: Schema.optional(Schema.Boolean),
+  }),
   Schema.Struct({
     kind: Schema.Literal("external"),
-    reason: Schema.Literals(["capabilities", "files", "size"]),
+    reason: Schema.Literals(["capabilities", "editor", "files", "size"]),
   }),
 ]);
 export type ProviderReadArtifactResult = typeof ProviderReadArtifactResult.Type;

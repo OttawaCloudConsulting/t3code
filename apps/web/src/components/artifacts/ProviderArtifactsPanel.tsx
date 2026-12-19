@@ -357,15 +357,17 @@ function SelectedArtifact(props: { threadRef: ScopedThreadRef; selected: Artifac
         }),
   );
   const html = page.data?.kind === "document" ? page.data.html : null;
-  const outsideReason = selected.external
-    ? gt`This kind of artifact has its own editor on claude.ai.`
-    : page.data?.kind !== "external"
-      ? null
-      : page.data.reason === "capabilities"
-        ? gt`This artifact uses connectors or saved data that only work on claude.ai.`
-        : page.data.reason === "files"
-          ? gt`This artifact loads files that only claude.ai serves.`
-          : gt`This artifact is too large to show here.`;
+  const still = page.data?.kind === "document" && page.data.inert === true;
+  const outsideReason =
+    selected.external || (page.data?.kind === "external" && page.data.reason === "editor")
+      ? gt`This kind of artifact has its own editor on claude.ai.`
+      : page.data?.kind !== "external"
+        ? null
+        : page.data.reason === "capabilities"
+          ? gt`This artifact uses connectors or saved data that only work on claude.ai.`
+          : page.data.reason === "files"
+            ? gt`This artifact loads files that only claude.ai serves.`
+            : gt`This artifact is too large to show here.`;
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex h-9 shrink-0 items-center gap-1 border-b border-border/70 px-2">
@@ -405,13 +407,23 @@ function SelectedArtifact(props: { threadRef: ScopedThreadRef; selected: Artifac
         )}
       </div>
       {html !== null ? (
-        <iframe
-          title={selected.title || gt`Artifact`}
-          sandbox="allow-scripts"
-          referrerPolicy="no-referrer"
-          srcDoc={providerArtifactDocument(html)}
-          className="block min-h-0 w-full flex-1 border-0 bg-white"
-        />
+        <>
+          {still ? (
+            <p className="shrink-0 border-b border-border/70 px-3 py-1.5 text-2xs text-muted-foreground">
+              <T>Still preview. Open it on claude.ai to present or edit.</T>
+            </p>
+          ) : null}
+          <iframe
+            title={selected.title || gt`Artifact`}
+            sandbox={still ? "" : "allow-scripts"}
+            referrerPolicy="no-referrer"
+            srcDoc={providerArtifactDocument(html, {
+              artifactId: selected.artifactId,
+              inert: still,
+            })}
+            className="block min-h-0 w-full flex-1 border-0 bg-white"
+          />
+        </>
       ) : outsideReason !== null ? (
         <ArtifactMessage title={gt`Opens on claude.ai`} description={outsideReason}>
           <OpenArtifactButtons threadRef={threadRef} url={selected.url} />

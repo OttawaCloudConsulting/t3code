@@ -65,8 +65,9 @@ When the [Claude in Chrome extension](https://code.claude.com/docs/en/chrome) is
 On web and desktop, open the right panel in a thread and choose **Claude Artifacts** to browse the pages and documents in your Claude account: your own and those shared with you. It works whichever provider and model the thread uses.
 
 - You need a Claude subscription sign-in (`/login`) on the machine that runs the thread. The entry is unavailable for API keys, Bedrock, and custom endpoints.
-- A self-contained page opens in the panel. Links inside it do nothing there; use the buttons above the page to open it on claude.ai.
-- Docs, Slides, Sheets, Design, and Whiteboard artifacts open on claude.ai instead, as do pages that use connectors or saved data, or that load files only claude.ai serves. Choose **Open in T3 browser** or **Open in system browser**.
+- A page opens in the panel with its own stylesheets, scripts, images, and data files, up to 4 MB in all. Links inside it do nothing there; use the buttons above the page to open it on claude.ai.
+- A Slides deck of your own opens as a still preview: every slide in order, with click steps already shown and nothing moving. Icons, connectors, shapes other than plain boxes, and live embeds are left out, as are pictures once the deck passes 4 MB. Open it on claude.ai to present or edit.
+- Docs, Sheets, Design, and Whiteboard artifacts open on claude.ai instead, as do decks shared with you and pages that use connectors or saved data, that are larger than 4 MB, or that show another of their own pages in a frame. Choose **Open in T3 browser** or **Open in system browser**.
 - With several eligible Claude instances, pick the account above the list.
 
 ### Use an artifact in a chat
@@ -76,7 +77,7 @@ Choose **Add to chat** on an artifact to attach it to your message. The agent th
 - An agent reaches only artifacts you attach, or whose claude.ai link you paste, in that thread. A link an agent, a scheduled task, or a guest sends does not count.
 - Ask the agent to change the page and it replaces text in it. The edit is live on claude.ai at once and T3 Code cannot undo it; restore an older version on claude.ai.
 - In **Full access** the agent edits without asking. In other modes you approve each edit first; a provider that cannot show that request is told to ask you for Full access. Plan mode never edits.
-- An agent can change only a private, single-file page you own. Shared artifacts, and those T3 Code opens on claude.ai, stay read-only here.
+- An agent can change only a private, single-file page you own. Shared artifacts, pages made of several files, Slides decks, and artifacts T3 Code opens on claude.ai stay read-only here.
 - The panel does not follow an agent's edit. Choose **Refresh artifact** above the page to see it.
 - Claude subscription threads use Claude's own artifact tools, under that thread's permissions.
 

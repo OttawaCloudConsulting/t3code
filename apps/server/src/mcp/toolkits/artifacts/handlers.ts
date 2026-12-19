@@ -228,7 +228,7 @@ const editState = (
   },
 ) => JSON.stringify([record.instanceId, input.artifactId, input.baseVersion, input.edits]);
 
-export const CLAUDE_ARTIFACT_APPROVAL_MAX_CHARS = 4_000;
+const CLAUDE_ARTIFACT_APPROVAL_MAX_CHARS = 4_000;
 
 /**
  * What the person approves: every replacement, whole. Each text is quoted on one line, so none
