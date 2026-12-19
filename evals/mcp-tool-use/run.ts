@@ -620,6 +620,8 @@ const hiddenFromSubagents = enabledWhen(McpInvocationContext.hiddenFromSubagents
 const hiddenWhileFeedbackOff = enabledWhen(McpInvocationContext.hiddenWhileFeedbackOff);
 // T3 lists PR and CI tools only to a thread whose project is on a forge it reads.
 const hiddenWithoutForge = enabledWhen(McpInvocationContext.hiddenWithoutForge);
+// T3 lists these only to a thread on another provider while a Claude subscription is signed in.
+const hiddenWithoutClaudeArtifacts = enabledWhen(McpInvocationContext.hiddenWithoutClaudeArtifacts);
 /**
  * `tools` is T3 as shipped. `raw` takes away T3's PR, CI and issue tools and their instructions,
  * so the agent works the forge with CLIs alone, to measure what the tools save.
@@ -645,6 +647,7 @@ const visibleT3Tools = (options: {
       !(options.arm === "raw" && forgeToolNames.has(tool.name)) &&
       ((options.agentFeedback ?? "off") !== "off" || !hiddenWhileFeedbackOff.has(tool.name)) &&
       (options.forge !== false || !hiddenWithoutForge.has(tool.name)) &&
+      !hiddenWithoutClaudeArtifacts.has(tool.name) &&
       !(options.subagent === true && hiddenFromSubagents.has(tool.name)),
   );
 

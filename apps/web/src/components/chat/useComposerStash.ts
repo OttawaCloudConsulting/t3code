@@ -190,6 +190,9 @@ export function useComposerStash(input: {
   const setComposerDraftEnvironmentContexts = useComposerDraftStore(
     (store) => store.setEnvironmentContexts,
   );
+  const setComposerDraftArtifactContexts = useComposerDraftStore(
+    (store) => store.setArtifactContexts,
+  );
   const [openMenuAnchor, setOpenMenuAnchor] = useState<{
     readonly prompt: string;
     readonly composerMenuOpen: boolean;
@@ -659,6 +662,7 @@ export function useComposerStash(input: {
       ...(replyTo ? [replyTo] : []),
       ...composerThreadContexts,
       ...(getComposerDraft(composerDraftTarget)?.environmentContexts ?? []),
+      ...(getComposerDraft(composerDraftTarget)?.artifactContexts ?? []),
       ...readTerminalContexts().map(terminalContextRecord),
       ...composerReviewComments.map(reviewCommentContextRecord),
       ...composerPreviewAnnotations.map((annotation) =>
@@ -808,6 +812,7 @@ export function useComposerStash(input: {
         clearComposerDraftTerminalContexts(stashTarget);
         setComposerDraftThreadContexts(stashTarget, []);
         setComposerDraftEnvironmentContexts(stashTarget, []);
+        setComposerDraftArtifactContexts(stashTarget, []);
         setComposerDraftReplyTo(stashTarget, null);
         for (const comment of composerReviewComments) {
           removeComposerDraftReviewComment(stashTarget, comment.id);

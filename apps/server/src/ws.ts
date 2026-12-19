@@ -110,6 +110,7 @@ import {
   ProjectMutationError,
   ProviderUploadFeedbackError,
   ProviderSetupError,
+  type ProviderInstanceId,
   RelayClientInstallFailedError,
   type RelayClientInstallProgressEvent,
   type CompactServerConfig,
@@ -245,6 +246,8 @@ import * as NpmRelease from "./cloud/npmRelease.ts";
 import * as RelayTracing from "./cloud/relayTracing.ts";
 import * as ServerLifecycleEvents from "./serverLifecycleEvents.ts";
 import * as ServerRuntimeStartup from "./serverRuntimeStartup.ts";
+import type { ProviderInstance } from "@t3tools/provider-core/server/driver";
+import type { ProviderDriverError } from "@t3tools/provider-core/server/errors";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import * as ManagedProviders from "./policy/managedProviders.ts";
@@ -3451,6 +3454,39 @@ const layerWsRpc = (
         const workspaceFileSystem = yield* WorkspaceFileSystem.WorkspaceFileSystem;
         const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
         const usageLimitSources = yield* UsageLimitSources.UsageLimitSources;
+        /* Request instrumentation already owns the span; keep this helper in that context. */
+        const providerArtifacts = Effect.fnUntraced(function* <A>(
+          instanceId: ProviderInstanceId,
+          operation: "list-artifacts" | "read-artifact",
+          run: (
+            artifacts: NonNullable<ProviderInstance["artifacts"]>,
+          ) => Effect.Effect<A, ProviderDriverError>,
+        ) {
+          const instance = yield* providerInstances.getInstance(instanceId);
+          if (instance === undefined || !instance.enabled || instance.artifacts === undefined) {
+            return yield* new ProviderSetupError({
+              instanceId,
+              operation,
+              detail:
+                instance === undefined
+                  ? "Provider instance not found."
+                  : instance.enabled
+                    ? "This provider has no artifacts."
+                    : "This provider is disabled.",
+            });
+          }
+          return yield* run(instance.artifacts).pipe(
+            Effect.mapError(
+              (error) =>
+                new ProviderSetupError({
+                  instanceId,
+                  operation,
+                  detail: error.detail,
+                  cause: error,
+                }),
+            ),
+          );
+        });
         const sourceControlDiscovery = yield* SourceControlDiscovery.SourceControlDiscovery;
         const secretCheck = yield* SecretCheck.SecretCheck;
         const otlpEndpointCheck = yield* OtlpEndpointCheck.OtlpEndpointCheck;
@@ -4234,6 +4270,12 @@ const layerWsRpc = (
               );
               return { outcome };
             }),
+          [WS_METHODS.providerListArtifacts]: (input) =>
+            providerArtifacts(input.instanceId, "list-artifacts", (artifacts) => artifacts.list),
+          [WS_METHODS.providerReadArtifact]: (input) =>
+            providerArtifacts(input.instanceId, "read-artifact", (artifacts) =>
+              artifacts.read(input.artifactId),
+            ),
           [WS_METHODS.providerAuthStart]: (input) => providerAuth.start(input, currentSessionId),
           [WS_METHODS.providerAuthRespond]: (input) =>
             Effect.annotateCurrentSpan({ instanceId: input.instanceId }).pipe(

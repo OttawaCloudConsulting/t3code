@@ -6562,6 +6562,54 @@
       }
     ]
   ],
+  "88aff73f3fd03946": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Odczytano ", ["count"], " Claude Artifacts"],
+        "many": ["Odczytano ", ["count"], " Claude Artifacts"],
+        "one": ["Odczytano ", ["count"], " Claude Artifact"],
+        "other": ["Odczytano ", ["count"], " Claude Artifacts"]
+      }
+    ]
+  ],
+  "6ac8259320baf012": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Próbowano odczytać ", ["count"], " Claude Artifacts"],
+        "many": ["Próbowano odczytać ", ["count"], " Claude Artifacts"],
+        "one": ["Próbowano odczytać ", ["count"], " Claude Artifact"],
+        "other": ["Próbowano odczytać ", ["count"], " Claude Artifacts"]
+      }
+    ]
+  ],
+  "e5f7a243afc283a1": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Edytowano ", ["count"], " Claude Artifacts"],
+        "many": ["Edytowano ", ["count"], " Claude Artifacts"],
+        "one": ["Edytowano ", ["count"], " Claude Artifact"],
+        "other": ["Edytowano ", ["count"], " Claude Artifacts"]
+      }
+    ]
+  ],
+  "a1aa3d0f66832e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Próbowano edytować ", ["count"], " Claude Artifacts"],
+        "many": ["Próbowano edytować ", ["count"], " Claude Artifacts"],
+        "one": ["Próbowano edytować ", ["count"], " Claude Artifact"],
+        "other": ["Próbowano edytować ", ["count"], " Claude Artifacts"]
+      }
+    ]
+  ],
   "5c1b76d71d997bd9": [
     [
       "count",

@@ -1,6 +1,8 @@
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { createContext, type MouseEvent } from "react";
 
+import type { ArtifactSelection } from "~/rightPanelStore";
+
 export interface ComposerContextActions {
   environmentId: EnvironmentId | null;
   cwd?: string | undefined;
@@ -10,6 +12,7 @@ export interface ComposerContextActions {
   openFile: (fileId: string) => void;
   retryFileUpload?: (fileId: string) => void;
   openMention: (path: string) => void;
+  openArtifact: (selected: ArtifactSelection) => void;
   openPullRequest: (event: MouseEvent<HTMLElement>, url: string) => void;
 }
 
@@ -19,5 +22,6 @@ export const ComposerContextActionsContext = createContext<ComposerContextAction
   expandVideo: () => {},
   openFile: () => {},
   openMention: () => {},
+  openArtifact: () => {},
   openPullRequest: () => {},
 });

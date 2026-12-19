@@ -56,6 +56,8 @@ export type T3McpToolSummaryAction =
   | "environment-unlink"
   | "environment-update"
   | "theme-read"
+  | "artifact-read"
+  | "artifact-edit"
   | "theme-set"
   | "widget-set"
   | "widget-list"
@@ -451,6 +453,11 @@ const T3_MCP_TOOL_DEFINITIONS = {
     "environment-update",
   ),
   t3_theme_read: tool(["Read", "Reading", "Read", "themes"], "theme-read"),
+  t3_claude_artifact_read: tool(["Read", "Reading", "Read", "a Claude Artifact"], "artifact-read"),
+  t3_claude_artifact_edit: tool(
+    ["Edit", "Editing", "Edited", "a Claude Artifact"],
+    "artifact-edit",
+  ),
   t3_theme_set: tool(["Set", "Setting", "Set", "the theme"], "theme-set"),
   t3_widget_set: tool(["Set", "Setting", "Set", "a Home Screen widget"], "widget-set"),
   t3_widget_list: tool(["List", "Listing", "Listed", "Home Screen widgets"], "widget-list"),

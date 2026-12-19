@@ -1701,6 +1701,43 @@
       }
     ]
   ],
+  "88aff73f3fd03946": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " Claude Artifact lu"], "other": [["count"], " Claude Artifacts lus"] }
+    ]
+  ],
+  "6ac8259320baf012": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentative de lecture de ", ["count"], " Claude Artifact"],
+        "other": ["Tentative de lecture de ", ["count"], " Claude Artifacts"]
+      }
+    ]
+  ],
+  "e5f7a243afc283a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Claude Artifact modifié"],
+        "other": [["count"], " Claude Artifacts modifiés"]
+      }
+    ]
+  ],
+  "a1aa3d0f66832e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentative de modification de ", ["count"], " Claude Artifact"],
+        "other": ["Tentative de modification de ", ["count"], " Claude Artifacts"]
+      }
+    ]
+  ],
   "5c1b76d71d997bd9": [
     [
       "count",
@@ -9289,6 +9326,7 @@
   "516ba3b741c07f77": "Paramètres de lancement du terminal non valides",
   "49413c094f376c9d": "Cet environnement n’a pas pu signaler son utilisation.",
   "78a3c5c5e2ef4710": "Cette connexion ne peut pas modifier les fils ni les projets.",
+  "f63210b3d85a8a46": "Ouvrir dans le navigateur T3",
   "6299380f954608f7": "Impossible de joindre cet environnement. Réessayez.",
   "697606d455431465": "Ce lien de connexion est incomplet",
   "f3232d0fa98c4014": "Fermez cette page et relancez la connexion depuis votre agent.",
@@ -11438,6 +11476,14 @@
   ],
   "e72703927086da32": "La copie de l’instantané nécessite une connexion sécurisée du navigateur.",
   "e23a337ce7f03a2c": "Ouvrir dans le navigateur du système",
+  "9c774c025c34022c": "Sans titre",
+  "20135205dc9d63a0": ["Claude Artifact, ", ["title"]],
+  "03449d86db2bbcba": "Claude Artifact, s’ouvre sur claude.ai",
+  "6cf280f36e25ac88": "Claude Artifact",
+  "d61b52375e3be4c0": "S’ouvre sur claude.ai",
+  "518173459abbb666": "Compte Claude",
+  "192ca4517b987df4": "Actualiser les artéfacts",
+  "5f5e0584a8beb1b4": "Chargement des artéfacts",
   "65f3b974446a77d7": "Copier le lien",
   "46f3ce2313cc1fbf": "Associer au fil",
   "3891abbe6d922b98": "Dissocier du fil",
@@ -13875,6 +13921,21 @@
   ],
   "8ee720af9d54a762": "Aperçu indisponible",
   "21143872c444ccc5": "Impossible de charger les artefacts",
+  "1631557ef38381a9": "Aucun artéfact pour l’instant",
+  "8aafc365b32482d7": "Les pages et documents que Claude publie pour ce compte apparaissent ici.",
+  "5f7610d7c1b0335c": "Ce type d’artéfact a son propre éditeur sur claude.ai.",
+  "ee8fea312048071b": "Cet artéfact utilise des connecteurs ou des données enregistrées qui ne fonctionnent que sur claude.ai.",
+  "44652359f832c18e": "Cet artéfact charge des fichiers que seul claude.ai fournit.",
+  "9eaa2c9efa568461": "Cet artéfact est trop volumineux pour être affiché ici.",
+  "dd9ea566c91b1f9d": "Actualiser l’artefact",
+  "ef327596025a8dba": "Artéfact",
+  "0b3f9bbc9ea25888": "Chargement de l’artéfact",
+  "0d672a2f1d538f49": "Impossible de charger cet artéfact",
+  "cad34f588ed60d16": "Claude Artifacts n’est pas disponible",
+  "8cc15a6f70507c21": "Partagé avec vous",
+  "30d82b7e019e278f": "Les artéfacts les plus récents sont affichés. Ouvrez claude.ai pour voir les autres.",
+  "34747f291bdc0d6f": "Artéfacts",
+  "43fffde852a151b4": "Aperçu statique. Ouvrez-le sur claude.ai pour le présenter ou le modifier.",
   "8a1f9bbe21d7c3c8": "Précédent",
   "5eb8c8980296dbfb": "Suivant",
   "c317fa79a76d4963": "Code source",
@@ -23497,10 +23558,15 @@
   "d5955ff43dc976f4": "Fenêtres de fil détachées",
   "0419a86dcbff1088": "beta popout détacher flottante indépendante fil fenêtre",
   "1157f537c401b4c1": "Afficher les sous-agents",
+  "96e6aad5d9681b4f": "Afficher Claude Artifacts",
   "812a2837be6f89a7": "Ce fil n’a pas encore de sous-agents.",
+  "cd6f32850e9a3e2e": "Connectez-vous à Claude avec un abonnement Claude pour parcourir les artéfacts.",
   "af78759c2937cec5": "Aucun sous-agent dans ce fil pour le moment.",
+  "300febbf4ab066b6": "Connectez-vous à Claude avec un abonnement Claude.",
   "9a471246c0b75e69": "Sous-agents",
   "87c43dba480dd8e0": "Suivez et ouvrez les sous-agents en cours pour ce fil.",
+  "c7007c04181bfd3b": "Claude Artifacts",
+  "3aeddc198d36ea31": "Parcourez les pages et documents de votre compte Claude.",
   "37369a29116b293b": "Retour aux sous-agents",
   "8d085c9ed0273724": "Arrêter tout le flux de travail",
   "e7f34f4a3a1ad8ad": "Arrêter le sous-agent",

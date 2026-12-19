@@ -73,6 +73,18 @@ const accepted = Effect.fnUntraced(function* (id: string | undefined, state?: st
 });
 
 /**
+ * Whether the calling thread's provider shows an approval T3 asks for. Where it does not, an
+ * "accept" proves nothing, so a tool that must have the person's consent refuses instead.
+ */
+export const approvalsShown = Effect.gen(function* () {
+  const requests = yield* threadRequests;
+  return (
+    requests !== undefined &&
+    (yield* requests.sessions.areApprovalRequestsShown(requests.thread.providerInstanceId))
+  );
+});
+
+/**
  * The reply this call brings to `key`, with the `state` of the request it answers: what a
  * sessionless client sends when it calls again. A handler reads it before it does anything a
  * decline rules out, and it is read once: the request it answers is no longer waiting, so the

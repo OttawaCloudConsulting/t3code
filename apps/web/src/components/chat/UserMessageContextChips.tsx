@@ -20,6 +20,7 @@ import {
   isImageAttachment,
   isVideoAttachment,
 } from "../../types";
+import { ArtifactContextChip } from "../ArtifactContextChip";
 import { EnvironmentContextChip } from "../EnvironmentContextChip";
 import { ThreadContextChip } from "../ThreadContextChip";
 import { RenderErrorBoundary } from "../RenderErrorBoundary";
@@ -354,6 +355,22 @@ function UserMessageElementDetails({
   );
 }
 
+function UserMessageArtifactChip(props: {
+  record: Extract<KnownComposerContextRecord, { kind: "artifact" }>;
+  copyMarkdown: string;
+}) {
+  const { threadRef } = use(TimelineRowCtx);
+  return (
+    <ArtifactContextChip
+      record={props.record}
+      copyMarkdown={props.copyMarkdown}
+      onOpen={(selected) => {
+        if (threadRef) useRightPanelStore.getState().openArtifact(threadRef, selected);
+      }}
+    />
+  );
+}
+
 interface UserMessageContextRenderContext {
   reference: ChatMarkdownContextReference;
   annotationImage: ChatImageAttachment | null;
@@ -434,6 +451,16 @@ const userMessageContextPresentationRegistry = createContextPresentationRegistry
       render: (record, context) =>
         record.kind === "environment" ? (
           <EnvironmentContextChip record={record} copyMarkdown={context.copyMarkdown} />
+        ) : (
+          <UnavailableUserMessageContextChip {...context} />
+        ),
+    },
+    {
+      kind: "artifact",
+      canRender: (record) => record.kind === "artifact",
+      render: (record, context) =>
+        record.kind === "artifact" ? (
+          <UserMessageArtifactChip record={record} copyMarkdown={context.copyMarkdown} />
         ) : (
           <UnavailableUserMessageContextChip {...context} />
         ),

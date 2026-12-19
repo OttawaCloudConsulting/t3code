@@ -1693,6 +1693,46 @@
       }
     ]
   ],
+  "88aff73f3fd03946": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Claude Artifact gelesen"],
+        "other": [["count"], " Claude Artifacts gelesen"]
+      }
+    ]
+  ],
+  "6ac8259320baf012": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Versucht, ", ["count"], " Claude Artifact zu lesen"],
+        "other": ["Versucht, ", ["count"], " Claude Artifacts zu lesen"]
+      }
+    ]
+  ],
+  "e5f7a243afc283a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Claude Artifact bearbeitet"],
+        "other": [["count"], " Claude Artifacts bearbeitet"]
+      }
+    ]
+  ],
+  "a1aa3d0f66832e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Versucht, ", ["count"], " Claude Artifact zu bearbeiten"],
+        "other": ["Versucht, ", ["count"], " Claude Artifacts zu bearbeiten"]
+      }
+    ]
+  ],
   "5c1b76d71d997bd9": [
     [
       "count",
@@ -9321,6 +9361,7 @@
   "516ba3b741c07f77": "Ungültige Eingabe zum Starten des Terminals",
   "49413c094f376c9d": "Diese Umgebung konnte keine Nutzung melden.",
   "78a3c5c5e2ef4710": "Diese Verbindung kann keine Threads oder Projekte ändern.",
+  "f63210b3d85a8a46": "Im T3-Browser öffnen",
   "6299380f954608f7": "Diese Umgebung ist nicht erreichbar. Versuche es erneut.",
   "697606d455431465": "Dieser Anmeldelink ist unvollständig",
   "f3232d0fa98c4014": "Schließe diese Seite und starte die Anmeldung erneut über deinen Agenten.",
@@ -11500,6 +11541,14 @@
   ],
   "e72703927086da32": "Das Kopieren von Snapshots erfordert eine sichere Browserverbindung.",
   "e23a337ce7f03a2c": "Im Systembrowser öffnen",
+  "9c774c025c34022c": "Ohne Titel",
+  "20135205dc9d63a0": ["Claude Artifact, ", ["title"]],
+  "03449d86db2bbcba": "Claude Artifact, wird auf claude.ai geöffnet",
+  "6cf280f36e25ac88": "Claude Artifact",
+  "d61b52375e3be4c0": "Wird auf claude.ai geöffnet",
+  "518173459abbb666": "Claude-Konto",
+  "192ca4517b987df4": "Artefakte aktualisieren",
+  "5f5e0584a8beb1b4": "Artefakte werden geladen",
   "65f3b974446a77d7": "Link kopieren",
   "46f3ce2313cc1fbf": "Mit Thread verknüpfen",
   "3891abbe6d922b98": "Verknüpfung mit Thread lösen",
@@ -13939,6 +13988,21 @@
   ],
   "8ee720af9d54a762": "Vorschau nicht verfügbar",
   "21143872c444ccc5": "Artefakte konnten nicht geladen werden",
+  "1631557ef38381a9": "Noch keine Artefakte",
+  "8aafc365b32482d7": "Seiten und Dokumente, die Claude für dieses Konto veröffentlicht, erscheinen hier.",
+  "5f7610d7c1b0335c": "Diese Art von Artefakt hat einen eigenen Editor auf claude.ai.",
+  "ee8fea312048071b": "Dieses Artefakt nutzt Konnektoren oder gespeicherte Daten, die nur auf claude.ai funktionieren.",
+  "44652359f832c18e": "Dieses Artefakt lädt Dateien, die nur claude.ai bereitstellt.",
+  "9eaa2c9efa568461": "Dieses Artefakt ist zu groß, um es hier anzuzeigen.",
+  "dd9ea566c91b1f9d": "Artefakt aktualisieren",
+  "ef327596025a8dba": "Artefakt",
+  "0b3f9bbc9ea25888": "Artefakt wird geladen",
+  "0d672a2f1d538f49": "Dieses Artefakt konnte nicht geladen werden",
+  "cad34f588ed60d16": "Claude Artifacts ist nicht verfügbar",
+  "8cc15a6f70507c21": "Mit dir geteilt",
+  "30d82b7e019e278f": "Es werden die neuesten Artefakte angezeigt. Öffne claude.ai, um die übrigen zu sehen.",
+  "34747f291bdc0d6f": "Artefakte",
+  "43fffde852a151b4": "Standbild-Vorschau. Öffne es auf claude.ai, um zu präsentieren oder zu bearbeiten.",
   "8a1f9bbe21d7c3c8": "Zurück",
   "5eb8c8980296dbfb": "Weiter",
   "c317fa79a76d4963": "Quelltext",
@@ -23465,10 +23529,15 @@
   "d5955ff43dc976f4": "Thread-Pop-out-Fenster",
   "0419a86dcbff1088": "beta popout ablösen schwebend eigenständig thread fenster",
   "1157f537c401b4c1": "Subagenten anzeigen",
+  "96e6aad5d9681b4f": "Claude Artifacts anzeigen",
   "812a2837be6f89a7": "Dieser Thread hat noch keine Subagenten.",
+  "cd6f32850e9a3e2e": "Melde dich mit einem Claude-Abo bei Claude an, um Artefakte zu durchsuchen.",
   "af78759c2937cec5": "In diesem Thread gibt es noch keine Subagenten.",
+  "300febbf4ab066b6": "Melde dich mit einem Claude-Abo bei Claude an.",
   "9a471246c0b75e69": "Subagenten",
   "87c43dba480dd8e0": "Subagenten beobachten und öffnen, die für diesen Thread laufen.",
+  "c7007c04181bfd3b": "Claude Artifacts",
+  "3aeddc198d36ea31": "Durchsuche die Seiten und Dokumente in deinem Claude-Konto.",
   "37369a29116b293b": "Zurück zu Subagenten",
   "8d085c9ed0273724": "Gesamten Workflow stoppen",
   "e7f34f4a3a1ad8ad": "Subagent stoppen",

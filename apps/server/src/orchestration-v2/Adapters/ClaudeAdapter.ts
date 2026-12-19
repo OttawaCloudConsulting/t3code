@@ -303,6 +303,7 @@ import {
   ClaudeSettingsLaunchArgError,
   layerQueryRunner,
   readClaudeLaunchArgSettings,
+  sendClaudeControlRequest,
   type ClaudeAdapterDriverEnv,
   type ClaudeAgentSdkQueryOpenInput,
   type ClaudeAgentSdkQueryOptions,
@@ -1005,27 +1006,6 @@ function closeClaudeQuery(queryRuntime: ClaudeQuery) {
     try: () => queryRuntime.close(),
     catch: (cause) => queryRunnerError(cause, "close"),
   });
-}
-
-// SDK 0.3.316 types `mcp_call` and `list_permission_rules` but has no Query method for them; its own readMcpResource sends control requests this way.
-async function sendClaudeControlRequest(
-  queryRuntime: ClaudeQuery,
-  request: {
-    readonly subtype:
-      | "mcp_call"
-      | "list_permission_rules"
-      | "rename_session"
-      | "mcp_authenticate"
-      | "mcp_oauth_callback_url";
-    readonly [key: string]: unknown;
-  },
-): Promise<unknown> {
-  const send: unknown = Reflect.get(queryRuntime, "request");
-  if (typeof send !== "function") {
-    throw new Error(`This Claude Agent SDK cannot send ${request.subtype}.`);
-  }
-  const reply: unknown = await Reflect.apply(send, queryRuntime, [request]);
-  return Predicate.isObject(reply) ? reply.response : undefined;
 }
 
 const decodeClaudeMcpAuthenticateReply = Schema.decodeUnknownEffect(
@@ -3013,6 +2993,7 @@ export const CLAUDE_READ_ONLY_T3_MCP_ALLOWED_TOOLS: ReadonlyArray<string> = [
   "mcp__t3-code__t3_environment_links",
   "mcp__t3-code__t3_mcp_servers_read",
   "mcp__t3-code__t3_theme_read",
+  "mcp__t3-code__t3_claude_artifact_read",
   "mcp__t3-code__t3_widget_list",
   "mcp__t3-code__html_preview",
   "mcp__t3-code__html_render",

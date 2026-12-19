@@ -112,6 +112,15 @@ const knownRecords: Record<(typeof COMPOSER_CONTEXT_KINDS)[number], Record<strin
     threadId: "thread-1",
     title: "Fix login flow",
   },
+  artifact: {
+    ...base,
+    kind: "artifact",
+    label: "Launch plan",
+    instanceId: "claudeAgent",
+    artifactId: "9f10fd6c-b901-4dd2-9ca6-0fdf28117587",
+    title: "Launch plan",
+    url: "https://claude.ai/artifact/abc123",
+  },
   environment: {
     ...base,
     kind: "environment",

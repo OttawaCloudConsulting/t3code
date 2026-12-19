@@ -5903,6 +5903,46 @@
       }
     ]
   ],
+  "88aff73f3fd03946": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " 件の Claude Artifact を読み取りました"],
+        "other": [["count"], " 件の Claude Artifact を読み取りました"]
+      }
+    ]
+  ],
+  "6ac8259320baf012": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " 件の Claude Artifact を読み取ろうとしました"],
+        "other": [["count"], " 件の Claude Artifact を読み取ろうとしました"]
+      }
+    ]
+  ],
+  "e5f7a243afc283a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " 件の Claude Artifact を編集しました"],
+        "other": [["count"], " 件の Claude Artifact を編集しました"]
+      }
+    ]
+  ],
+  "a1aa3d0f66832e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " 件の Claude Artifact を編集しようとしました"],
+        "other": [["count"], " 件の Claude Artifact を編集しようとしました"]
+      }
+    ]
+  ],
   "5c1b76d71d997bd9": [
     [
       "count",

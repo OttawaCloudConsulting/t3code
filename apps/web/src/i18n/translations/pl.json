@@ -1941,6 +1941,54 @@
       }
     ]
   ],
+  "88aff73f3fd03946": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Odczytano ", ["count"], " Claude Artifacts"],
+        "many": ["Odczytano ", ["count"], " Claude Artifacts"],
+        "one": ["Odczytano ", ["count"], " Claude Artifact"],
+        "other": ["Odczytano ", ["count"], " Claude Artifacts"]
+      }
+    ]
+  ],
+  "6ac8259320baf012": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Próbowano odczytać ", ["count"], " Claude Artifacts"],
+        "many": ["Próbowano odczytać ", ["count"], " Claude Artifacts"],
+        "one": ["Próbowano odczytać ", ["count"], " Claude Artifact"],
+        "other": ["Próbowano odczytać ", ["count"], " Claude Artifacts"]
+      }
+    ]
+  ],
+  "e5f7a243afc283a1": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Edytowano ", ["count"], " Claude Artifacts"],
+        "many": ["Edytowano ", ["count"], " Claude Artifacts"],
+        "one": ["Edytowano ", ["count"], " Claude Artifact"],
+        "other": ["Edytowano ", ["count"], " Claude Artifacts"]
+      }
+    ]
+  ],
+  "a1aa3d0f66832e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Próbowano edytować ", ["count"], " Claude Artifacts"],
+        "many": ["Próbowano edytować ", ["count"], " Claude Artifacts"],
+        "one": ["Próbowano edytować ", ["count"], " Claude Artifact"],
+        "other": ["Próbowano edytować ", ["count"], " Claude Artifacts"]
+      }
+    ]
+  ],
   "5c1b76d71d997bd9": [
     [
       "count",
@@ -10205,6 +10253,7 @@
   "516ba3b741c07f77": "Nieprawidłowe dane wejściowe uruchomienia terminala",
   "49413c094f376c9d": "To środowisko nie mogło zgłosić użycia.",
   "78a3c5c5e2ef4710": "To połączenie nie może zmieniać wątków ani projektów.",
+  "f63210b3d85a8a46": "Otwórz w przeglądarce T3",
   "6299380f954608f7": "Nie udało się dotrzeć do tego środowiska. Spróbuj ponownie.",
   "697606d455431465": "Ten link logowania jest niekompletny",
   "f3232d0fa98c4014": "Zamknij tę stronę i rozpocznij logowanie ponownie ze swojego agenta.",
@@ -12407,6 +12456,14 @@
   ],
   "e72703927086da32": "Kopiowanie migawki wymaga bezpiecznego połączenia przeglądarki.",
   "e23a337ce7f03a2c": "Otwórz w przeglądarce systemowej",
+  "9c774c025c34022c": "Bez tytułu",
+  "20135205dc9d63a0": ["Claude Artifact, ", ["title"]],
+  "03449d86db2bbcba": "Claude Artifact, otwiera się w claude.ai",
+  "6cf280f36e25ac88": "Claude Artifact",
+  "d61b52375e3be4c0": "Otwiera się na claude.ai",
+  "518173459abbb666": "Konto Claude",
+  "192ca4517b987df4": "Odśwież artefakty",
+  "5f5e0584a8beb1b4": "Wczytywanie artefaktów",
   "65f3b974446a77d7": "Skopiuj link",
   "46f3ce2313cc1fbf": "Powiąż z wątkiem",
   "3891abbe6d922b98": "Odwiąż od wątku",
@@ -14947,6 +15004,21 @@
   ],
   "8ee720af9d54a762": "Podgląd niedostępny",
   "21143872c444ccc5": "Nie udało się wczytać artefaktów",
+  "1631557ef38381a9": "Nie ma jeszcze artefaktów",
+  "8aafc365b32482d7": "Tutaj pojawiają się strony i dokumenty, które Claude publikuje dla tego konta.",
+  "5f7610d7c1b0335c": "Ten rodzaj artefaktu ma własny edytor na claude.ai.",
+  "ee8fea312048071b": "Ten artefakt korzysta z konektorów lub zapisanych danych, które działają tylko na claude.ai.",
+  "44652359f832c18e": "Ten artefakt wczytuje pliki, które udostępnia tylko claude.ai.",
+  "9eaa2c9efa568461": "Ten artefakt jest zbyt duży, aby go tutaj wyświetlić.",
+  "dd9ea566c91b1f9d": "Odśwież artefakt",
+  "ef327596025a8dba": "Artefakt",
+  "0b3f9bbc9ea25888": "Wczytywanie artefaktu",
+  "0d672a2f1d538f49": "Nie udało się wczytać tego artefaktu",
+  "cad34f588ed60d16": "Claude Artifacts jest niedostępne",
+  "8cc15a6f70507c21": "Udostępnione tobie",
+  "30d82b7e019e278f": "Wyświetlane są najnowsze artefakty. Otwórz claude.ai, aby zobaczyć pozostałe.",
+  "34747f291bdc0d6f": "Artefakty",
+  "43fffde852a151b4": "Podgląd statyczny. Otwórz go na claude.ai, aby prezentować lub edytować.",
   "8a1f9bbe21d7c3c8": "Wstecz",
   "5eb8c8980296dbfb": "Dalej",
   "c317fa79a76d4963": "Źródło",
@@ -25073,10 +25145,15 @@
   "d5955ff43dc976f4": "Osobne okna wątków",
   "0419a86dcbff1088": "beta popout odłącz pływające osobne wątek okno",
   "1157f537c401b4c1": "Pokaż subagentów",
+  "96e6aad5d9681b4f": "Pokaż Claude Artifacts",
   "812a2837be6f89a7": "Ten wątek nie ma jeszcze żadnych subagentów.",
+  "cd6f32850e9a3e2e": "Zaloguj się do Claude z subskrypcją Claude, aby przeglądać artefakty.",
   "af78759c2937cec5": "W tym wątku nie ma jeszcze subagentów.",
+  "300febbf4ab066b6": "Zaloguj się do Claude z subskrypcją Claude.",
   "9a471246c0b75e69": "Subagenci",
   "87c43dba480dd8e0": "Obserwuj i otwieraj subagentów działających dla tego wątku.",
+  "c7007c04181bfd3b": "Claude Artifacts",
+  "3aeddc198d36ea31": "Przeglądaj strony i dokumenty na swoim koncie Claude.",
   "37369a29116b293b": "Wróć do subagentów",
   "8d085c9ed0273724": "Zatrzymaj cały przepływ pracy",
   "e7f34f4a3a1ad8ad": "Zatrzymaj subagenta",

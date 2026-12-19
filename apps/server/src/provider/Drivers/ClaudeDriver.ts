@@ -70,6 +70,7 @@ import {
   mergeClaudeProcessEnvironment,
   resolveClaudeHomePath,
 } from "./ClaudeHome.ts";
+import { claudeLoginBrowsesArtifacts, makeClaudeArtifacts } from "../ClaudeArtifacts.ts";
 import { makeClaudeAuth } from "../ClaudeAuth.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { makeClaudeMaintenanceResolution } from "./ClaudeMaintenance.ts";
@@ -174,6 +175,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
     const stampIdentity = (provider: Parameters<typeof stampInstanceIdentity>[0]) => ({
       ...stampInstanceIdentity(provider),
       setup: { canAuthenticate: true, canInstall },
+      ...(claudeLoginBrowsesArtifacts(provider.auth) ? { browsesArtifacts: true } : {}),
     });
 
     const scopedLimitNames = yield* makeClaudeScopedLimitNames;
@@ -457,6 +459,21 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
       ),
     });
 
+    const claudeArtifacts = yield* makeClaudeArtifacts({
+      settings: effectiveConfig,
+      environment: processEnv,
+      cwd: stateDir,
+    }).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner));
+    const artifactsFailure = (cause: Effect.Error<typeof claudeArtifacts.list>) =>
+      new ProviderDriverError({ driver: DRIVER_KIND, instanceId, detail: cause.message, cause });
+    const artifacts: NonNullable<ProviderInstance["artifacts"]> = {
+      list: claudeArtifacts.list.pipe(Effect.mapError(artifactsFailure)),
+      read: (artifactId) =>
+        claudeArtifacts.read(artifactId).pipe(Effect.mapError(artifactsFailure)),
+      source: (input) => claudeArtifacts.source(input).pipe(Effect.mapError(artifactsFailure)),
+      edit: (input) => claudeArtifacts.edit(input).pipe(Effect.mapError(artifactsFailure)),
+    };
+
     // Same rules as Codex: serialised on the config directory that holds the
     // login, one request id kept until Claude answers (a cooldown or rate
     // limit is an answer), then a re-probe.
@@ -577,6 +594,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
       textGeneration,
       investigatesCheckout: true,
       consumeResetCredit,
+      artifacts,
       auth,
     } satisfies ProviderInstance;
   }),
