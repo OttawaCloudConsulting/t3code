@@ -67,6 +67,7 @@ import {
   normalizeTerminalContextText,
   type TerminalContextDraft,
 } from "./terminalContext";
+import type { ArtifactSelection } from "~/rightPanelStore";
 import type { ReviewCommentContext } from "~/reviewCommentContext";
 import type { MessageResolver } from "~/i18n/messages";
 import { voiceMessageDuration } from "@t3tools/shared/speech";
@@ -450,16 +451,8 @@ export function environmentContextRecord(
   };
 }
 
-export function artifactContextReference(record: ArtifactContextRecord): ComposerContextReference {
-  return { kind: "artifact", contextId: record.contextId, label: record.label };
-}
-
 /** One record per artifact: attaching the same artifact twice reuses the chip. */
-export function artifactContextRecord(
-  selection: Pick<ArtifactContextRecord, "instanceId" | "artifactId" | "title" | "url"> & {
-    readonly external: boolean;
-  },
-): ArtifactContextRecord {
+export function artifactContextRecord(selection: ArtifactSelection): ArtifactContextRecord {
   const label = sanitizeComposerContextLabel(selection.title, "artifact");
   return {
     version: 1,

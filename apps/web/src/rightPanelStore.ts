@@ -54,13 +54,11 @@ export interface DeviceTabTarget {
   name: string;
 }
 
-/** An artifact shown in place of the list; the list is the way back. */
 export interface ArtifactSelection {
   instanceId: ProviderInstanceId;
   artifactId: string;
   title: string;
   url: string;
-  /** Opens only at `url`. */
   external: boolean;
 }
 
@@ -110,7 +108,6 @@ export type RightPanelSurface =
     }
   | { id: "pull-requests"; kind: "pull-requests" }
   | { id: "subagents"; kind: "subagents" }
-  /** Pages the signed-in provider account hosts, such as Claude artifacts. */
   | { id: "artifacts"; kind: "artifacts"; selected?: ArtifactSelection }
   /**
    * An issue opened in the issues list's shared panel, or beside a thread. Like `pull-request`,
@@ -287,10 +284,7 @@ interface RightPanelStoreState {
     ref: ScopedThreadRef,
     target: { environmentId: string; runId: string; title: string },
   ) => void;
-  /** Null returns the artifacts tab to its list. */
-  selectArtifact: (ref: ScopedThreadRef, selected: ArtifactSelection | null) => void;
-  /** Shows `selected` in the artifacts tab, opening the panel and the tab when needed. */
-  openArtifact: (ref: ScopedThreadRef, selected: ArtifactSelection) => void;
+  openArtifact: (ref: ScopedThreadRef, selected: ArtifactSelection | null) => void;
   setPullRequestDetailTab: (
     ref: ScopedThreadRef,
     surfaceId: string,
@@ -1307,21 +1301,14 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
             };
           }),
         ),
-      selectArtifact: (ref, selected) =>
-        set((state) =>
-          automaticUpdate(state, scopedThreadKey(ref), (current) => ({
-            ...current,
-            surfaces: current.surfaces.map((surface) =>
-              surface.kind === "artifacts"
-                ? { id: surface.id, kind: surface.kind, ...(selected ? { selected } : {}) }
-                : surface,
-            ),
-          })),
-        ),
       openArtifact: (ref, selected) =>
         set((state) =>
           userAction(state, scopedThreadKey(ref), (current) => {
-            const surface: RightPanelSurface = { id: "artifacts", kind: "artifacts", selected };
+            const surface: RightPanelSurface = {
+              id: "artifacts",
+              kind: "artifacts",
+              ...(selected ? { selected } : {}),
+            };
             return upsertSurface(
               {
                 ...current,

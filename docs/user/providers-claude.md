@@ -78,7 +78,7 @@ Choose **Add to chat** on an artifact to attach it to your message. The agent th
 - Ask the agent to change the page and it replaces text in it. The edit is live on claude.ai at once and T3 Code cannot undo it; restore an older version on claude.ai.
 - In **Full access** the agent edits without asking. In other modes you approve each edit first; a provider that cannot show that request is told to ask you for Full access. Plan mode never edits.
 - An agent can change only a private, single-file page you own. Shared artifacts, pages made of several files, Slides decks, and artifacts T3 Code opens on claude.ai stay read-only here.
-- The panel does not follow an agent's edit. Choose **Refresh artifact** above the page to see it.
+- The panel does not follow an agent's edit. Choose **Refresh** above the page to see it.
 - Claude subscription threads use Claude's own artifact tools, under that thread's permissions.
 
 ## OpenRouter and local routers

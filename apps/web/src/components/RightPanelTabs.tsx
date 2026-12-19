@@ -187,7 +187,6 @@ export interface RightPanelTabsProps {
   onAddSubagents?: (() => void) | undefined;
   /** Absent where side chats are not offered. */
   onAddSideChat?: (() => void) | undefined;
-  /** Absent where provider artifacts are not offered. */
   onAddArtifacts?: (() => void) | undefined;
   browserAvailable: boolean;
   terminalAvailable: boolean;
@@ -257,7 +256,7 @@ const SURFACE_UNAVAILABLE_HINTS = {
   pullRequests: msg("No linked items available."),
   device: msg("Available from a thread."),
   subagents: msg("No subagents in this thread yet."),
-  artifacts: msg("Sign in to Claude with a Claude subscription."),
+  artifacts: SURFACE_DISABLED_REASONS.artifacts,
   sideChat: msg("Available after the first message."),
 } as const;
 
@@ -386,7 +385,6 @@ function RightPanelEmptyState(props: {
   onAddSubagents?: (() => void) | undefined;
   /** Absent where side chats are not offered. */
   onAddSideChat?: (() => void) | undefined;
-  /** Absent where provider artifacts are not offered. */
   onAddArtifacts?: (() => void) | undefined;
   browserAvailable: boolean;
   terminalAvailable: boolean;

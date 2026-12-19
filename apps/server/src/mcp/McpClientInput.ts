@@ -72,17 +72,14 @@ const accepted = Effect.fnUntraced(function* (id: string | undefined, state?: st
     : ("unconfirmed" as const);
 });
 
-/**
- * Whether the calling thread's provider shows an approval T3 asks for. Where it does not, an
- * "accept" proves nothing, so a tool that must have the person's consent refuses instead.
- */
-export const approvalsShown = Effect.gen(function* () {
-  const requests = yield* threadRequests;
-  return (
-    requests !== undefined &&
-    (yield* requests.sessions.areApprovalRequestsShown(requests.thread.providerInstanceId))
-  );
-});
+// Without a provider that shows T3 approvals, an "accept" proves nothing, so consent tools refuse.
+export const approvalsShown = threadRequests.pipe(
+  Effect.flatMap((requests) =>
+    requests === undefined
+      ? Effect.succeed(false)
+      : requests.sessions.areApprovalRequestsShown(requests.thread.providerInstanceId),
+  ),
+);
 
 /**
  * The reply this call brings to `key`, with the `state` of the request it answers: what a

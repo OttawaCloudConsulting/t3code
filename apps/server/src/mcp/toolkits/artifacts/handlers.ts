@@ -13,9 +13,8 @@ import * as ProviderInstanceRegistry from "../../../provider/ProviderInstanceReg
 import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
 import * as McpClientInput from "../../McpClientInput.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
-import type { Caller } from "../../threadAccess.ts";
 import { unavailable } from "../../threadAccess.ts";
-import { CLAUDE_ARTIFACT_EDIT_MAX_CHARS, ClaudeArtifactToolkit } from "./tools.ts";
+import { ClaudeArtifactToolkit } from "./tools.ts";
 
 const refused = (message: string) =>
   new OrchestratorMcpFailure({ code: "capability_denied", message });
@@ -23,72 +22,79 @@ const refused = (message: string) =>
 const PASTED_LINK = /^https:\/\/claude\.ai\/artifacts?\/[A-Za-z0-9_-]+$/;
 const NOT_ATTACHED =
   "Only an artifact the user attached to this thread can be reached. Ask them to add it from the Claude Artifacts panel with Add to chat.";
+const EDIT_MAX_CHARS = 128_000;
+const APPROVAL_MAX_CHARS = 4_000;
 
-type ThreadCaller = Caller & { readonly caller: NonNullable<Caller["caller"]> };
-
-/**
- * What the user put in this thread themselves: artifacts they attached, and the text they typed.
- * A message an agent, a schedule, a guest or a linked environment sent names nothing here, or
- * injected text could point an agent at any of the account's private pages.
- */
+// Only user-typed messages authorize access; otherwise injected text could reach private artifacts.
 export function attachedByUser(messages: OrchestrationV2ThreadProjection["messages"]) {
   const written = messages.filter(
-    (message) =>
-      message.role === "user" &&
-      message.createdBy === "user" &&
-      message.context?.guest === undefined &&
-      message.scheduledTaskId === undefined &&
-      message.linkedSender === undefined &&
-      message.notification === undefined &&
-      message.delegatedCompletion === undefined,
+    (m) =>
+      m.role === "user" &&
+      m.createdBy === "user" &&
+      m.context?.guest === undefined &&
+      m.scheduledTaskId === undefined &&
+      m.linkedSender === undefined &&
+      m.notification === undefined &&
+      m.delegatedCompletion === undefined,
   );
-  const records = written.flatMap((message) => {
-    const referenced = new Set(
-      collectComposerContextReferences(message.text).map((reference) => reference.contextId),
-    );
-    return (message.context?.records ?? []).filter(
-      (record): record is ArtifactContextRecord =>
-        record.kind === "artifact" && !("payload" in record) && referenced.has(record.contextId),
+  const records = written.flatMap((m) => {
+    const referenced = new Set(collectComposerContextReferences(m.text).map((r) => r.contextId));
+    return (m.context?.records ?? []).filter(
+      (r): r is ArtifactContextRecord =>
+        r.kind === "artifact" && !("payload" in r) && referenced.has(r.contextId),
     );
   });
-  return { records, text: written.map((message) => message.text).join("\n") };
+  return { records, text: written.map((m) => m.text).join("\n") };
 }
 
-/**
- * What an edit needs before it is sent. It publishes at once and nothing here takes it back, so
- * only Full access sends it unasked.
- */
+// Edits publish live outside any checkpoint, so only Full access sends them without asking.
 export function editConsent(input: {
   readonly interactionMode: ProviderInteractionMode;
   readonly runtimeMode: RuntimeMode;
   readonly ceiling: RuntimeMode | undefined;
 }) {
   if (input.interactionMode === "plan") return "refused" as const;
-  return input.runtimeMode === "full-access" &&
-    (input.ceiling === undefined || input.ceiling === "full-access")
+  return input.runtimeMode === "full-access" && (input.ceiling ?? "full-access") === "full-access"
     ? ("none" as const)
     : ("approval" as const);
 }
 
-const userAttached = (caller: ThreadCaller) =>
+// JSON-quote each replacement on one line so untrusted text cannot spoof the approval prompt.
+export function editQuestion(
+  record: Pick<ArtifactContextRecord, "title" | "url">,
+  edits: ReadonlyArray<{ readonly oldText: string; readonly newText: string }>,
+) {
+  const question = [
+    `Edit the Claude Artifact ${JSON.stringify(record.title)} (${record.url})? The change goes live at once.`,
+    ...edits.map(
+      (e, i) =>
+        `${i + 1}. Replace: ${JSON.stringify(e.oldText)}\n   With: ${JSON.stringify(e.newText)}`,
+    ),
+  ].join("\n");
+  return question.length > APPROVAL_MAX_CHARS ? undefined : question;
+}
+
+// Binds approval to this exact account, artifact, version, and edit list so consent cannot be replayed.
+const editState = (...parts: ReadonlyArray<unknown>) => JSON.stringify(parts);
+
+const userAttached = (caller: McpToolAccess.LocalThreadCaller) =>
   caller.threads.getThreadRecords(caller.caller.id, ["messages"], { messageRoles: ["user"] }).pipe(
     Effect.mapError(unavailable),
     Effect.map(({ messages }) => attachedByUser(messages)),
   );
 
-/** Artifacts belong to a provider login, whatever provider the calling agent runs on. */
 const artifactsOf = Effect.fn("ClaudeArtifactTools.artifactsOf")(function* (
-  caller: ThreadCaller,
+  caller: McpToolAccess.LocalThreadCaller,
   asked: string | undefined,
 ) {
   const browsing = (yield* (yield* ProviderRegistry.ProviderRegistry).getProviders)
-    .filter((provider) => provider.enabled && provider.browsesArtifacts === true)
-    .map((provider) => provider.instanceId);
+    .filter((p) => p.enabled && p.browsesArtifacts === true)
+    .map((p) => p.instanceId);
   if (browsing.includes(caller.scope.thread?.providerInstanceId ?? ProviderInstanceId.make("-"))) {
     return yield* refused("This thread's provider has Claude's own artifact tools. Use those.");
   }
   const instanceId = asked ?? (browsing.length === 1 ? browsing[0] : undefined);
-  if (instanceId === undefined || !browsing.some((candidate) => candidate === instanceId)) {
+  if (instanceId === undefined || !browsing.some((id) => id === instanceId)) {
     return yield* refused(
       browsing.length === 0
         ? "No signed-in provider here has artifacts. The user signs in to Claude with a Claude subscription in T3 Code's settings."
@@ -98,8 +104,7 @@ const artifactsOf = Effect.fn("ClaudeArtifactTools.artifactsOf")(function* (
   const instance = yield* (yield* ProviderInstanceRegistry.ProviderInstanceRegistry).getInstance(
     ProviderInstanceId.make(instanceId),
   );
-  if (instance?.artifacts === undefined) return yield* unavailable();
-  return instance.artifacts;
+  return instance?.artifacts ?? (yield* unavailable());
 });
 
 const spoken = <E extends { readonly detail: string }>(
@@ -107,29 +112,25 @@ const spoken = <E extends { readonly detail: string }>(
 ) =>
   effect.pipe(
     Effect.mapError((error) => refused(error.detail)),
-    Effect.flatMap(({ refused: failed, text }) =>
-      failed ? Effect.fail(refused(text)) : Effect.succeed({ text }),
+    Effect.flatMap((result) =>
+      result.refused ? Effect.fail(refused(result.text)) : Effect.succeed({ text: result.text }),
     ),
   );
 
-const handlers = {
+export const layer = McpToolAccess.toLayer(ClaudeArtifactToolkit, {
   t3_claude_artifact_read: McpToolAccess.actsAsLocalThread(
     "read the user's Claude Artifacts",
-    Effect.fnUntraced(function* (
-      input: {
-        readonly artifact: string;
-        readonly instanceId?: string;
-        readonly offset?: number;
-        readonly limit?: number;
-      },
-      caller,
-    ) {
+    Effect.fnUntraced(function* (input, caller) {
       const attached = yield* userAttached(caller);
       const record = attached.records.find(
-        (candidate) => candidate.artifactId === input.artifact || candidate.url === input.artifact,
+        (r) => r.artifactId === input.artifact || r.url === input.artifact,
       );
-      const pasted = PASTED_LINK.test(input.artifact) && attached.text.includes(input.artifact);
-      if (record === undefined && !pasted) return yield* refused(NOT_ATTACHED);
+      if (
+        record === undefined &&
+        !(PASTED_LINK.test(input.artifact) && attached.text.includes(input.artifact))
+      ) {
+        return yield* refused(NOT_ATTACHED);
+      }
       const artifacts = yield* artifactsOf(caller, record?.instanceId ?? input.instanceId);
       return yield* spoken(
         artifacts.source({
@@ -142,26 +143,15 @@ const handlers = {
   ),
   t3_claude_artifact_edit: McpToolAccess.actsAsLocalThread(
     "change the user's Claude Artifacts",
-    Effect.fnUntraced(function* (
-      input: {
-        readonly artifactId: string;
-        readonly baseVersion: string;
-        readonly edits: ReadonlyArray<{ readonly oldText: string; readonly newText: string }>;
-      },
-      caller,
-      check,
-    ) {
+    Effect.fnUntraced(function* (input, caller, check) {
       const record = (yield* userAttached(caller)).records.find(
-        (candidate) => candidate.artifactId === input.artifactId,
+        (r) => r.artifactId === input.artifactId,
       );
       if (record === undefined) return yield* refused(NOT_ATTACHED);
-      const size = input.edits.reduce(
-        (total, edit) => total + edit.oldText.length + edit.newText.length,
-        0,
-      );
-      if (size > CLAUDE_ARTIFACT_EDIT_MAX_CHARS) {
+      const size = input.edits.reduce((n, e) => n + e.oldText.length + e.newText.length, 0);
+      if (size > EDIT_MAX_CHARS) {
         return yield* refused(
-          `Not edited: the edits come to ${size} characters, over the ${CLAUDE_ARTIFACT_EDIT_MAX_CHARS} one call may carry.`,
+          `Not edited: the edits come to ${size} characters, over the ${EDIT_MAX_CHARS} one call may carry.`,
         );
       }
       const consent = editConsent({
@@ -182,10 +172,15 @@ const handlers = {
         const message = editQuestion(record, input.edits);
         if (message === undefined) {
           return yield* refused(
-            `Not edited: these edits are too long to show the user for approval, which takes ${CLAUDE_ARTIFACT_APPROVAL_MAX_CHARS} characters. Send smaller edits, or the user can switch the thread to Full access.`,
+            `Not edited: these edits are too long to show the user for approval, which takes ${APPROVAL_MAX_CHARS} characters. Send smaller edits, or the user can switch the thread to Full access.`,
           );
         }
-        const state = editState(record, input);
+        const state = editState(
+          record.instanceId,
+          input.artifactId,
+          input.baseVersion,
+          input.edits,
+        );
         const key = "claude-artifact-edit";
         const reply = yield* McpClientInput.answered(key);
         const answer =
@@ -201,51 +196,12 @@ const handlers = {
               : "Not edited: the user did not approve this edit.",
           );
         }
-        // Approval can take minutes: the thread may have ended or gone to plan mode meanwhile.
-        const now = yield* check;
-        if (now.limits.interactionMode === "plan") {
+        // Approval can wait minutes: recheck thread liveness and plan mode before publishing.
+        if ((yield* check).limits.interactionMode === "plan") {
           return yield* refused("Not edited: this thread is in plan mode, which changes nothing.");
         }
       }
-      return yield* spoken(
-        artifacts.edit({
-          artifactId: input.artifactId,
-          baseVersion: input.baseVersion,
-          edits: input.edits,
-        }),
-      );
+      return yield* spoken(artifacts.edit(input));
     }),
   ),
-} satisfies McpToolAccess.Handlers<typeof ClaudeArtifactToolkit.tools>;
-
-/** Names exactly what was approved: an answer to one set of edits never approves another. */
-const editState = (
-  record: ArtifactContextRecord,
-  input: {
-    readonly artifactId: string;
-    readonly baseVersion: string;
-    readonly edits: ReadonlyArray<{ readonly oldText: string; readonly newText: string }>;
-  },
-) => JSON.stringify([record.instanceId, input.artifactId, input.baseVersion, input.edits]);
-
-const CLAUDE_ARTIFACT_APPROVAL_MAX_CHARS = 4_000;
-
-/**
- * What the person approves: every replacement, whole. Each text is quoted on one line, so none
- * can read as part of the question. Undefined when that is more than a person can be shown.
- */
-export function editQuestion(
-  record: Pick<ArtifactContextRecord, "title" | "url">,
-  edits: ReadonlyArray<{ readonly oldText: string; readonly newText: string }>,
-) {
-  const question = [
-    `Edit the Claude Artifact ${JSON.stringify(record.title)} (${record.url})? The change goes live at once.`,
-    ...edits.map(
-      (edit, index) =>
-        `${index + 1}. Replace: ${JSON.stringify(edit.oldText)}\n   With: ${JSON.stringify(edit.newText)}`,
-    ),
-  ].join("\n");
-  return question.length > CLAUDE_ARTIFACT_APPROVAL_MAX_CHARS ? undefined : question;
-}
-
-export const layer = McpToolAccess.toLayer(ClaudeArtifactToolkit, handlers);
+});

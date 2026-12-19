@@ -50,7 +50,6 @@ import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
   AuthFilesystemReadScope,
-  AuthProvidersManageScope,
   type DesktopWslState,
   type EnvironmentId,
   type FilesystemBrowseResult,
@@ -150,7 +149,6 @@ import { useOrderWhileOpen } from "../hooks/useOrderWhileOpen";
 import { reportProjectFailure, useProjectPin } from "../hooks/useProjectGroupUpdate";
 import {
   readEnvironmentProviders,
-  useEnvironmentProvidersIgnoringCheckedAt,
   useEnvironments,
   usePrimaryEnvironmentId,
 } from "../state/environments";
@@ -306,7 +304,7 @@ import {
   pickableProjectGroups,
 } from "@t3tools/client-runtime/state/project-grouping";
 import { buildSidebarProjectPickerEntries } from "../sidebarProjectGrouping";
-import { providerArtifactAccounts } from "~/components/artifacts/ProviderArtifactsPanel";
+import { useCanBrowseArtifacts } from "~/components/artifacts/ProviderArtifactsPanel";
 import { ClaudeAI } from "~/components/Icons";
 import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { readPullRequestListPreferences } from "~/components/pullRequest/pullRequestListPreferences";
@@ -617,15 +615,7 @@ function OpenCommandPaletteDialog(props: {
   const activeThreadServerConfig = useServerConfigs().get(
     activeThread?.environmentId ?? ("" as EnvironmentId),
   );
-  const canBrowseArtifacts = useEnvironmentScope(
-    activeThread?.environmentId ?? null,
-    AuthProvidersManageScope,
-  );
-  const activeThreadProviders = useEnvironmentProvidersIgnoringCheckedAt().get(
-    activeThread?.environmentId ?? ("" as EnvironmentId),
-  );
-  const activeThreadBrowsesArtifacts =
-    canBrowseArtifacts && providerArtifactAccounts(activeThreadProviders).length > 0;
+  const activeThreadBrowsesArtifacts = useCanBrowseArtifacts(activeThread?.environmentId ?? null);
   const canShareActiveThreadWithGuest = useAtomValue(
     canShareWithGuestAtom(activeThread?.environmentId ?? ("" as EnvironmentId)),
   );

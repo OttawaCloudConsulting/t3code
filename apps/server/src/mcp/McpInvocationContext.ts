@@ -182,11 +182,6 @@ export interface McpInvocationScope {
   readonly origin?: string | undefined;
   /** False when the calling thread's project is on no forge T3 reads; `/mcp` reads it per request. */
   readonly forge?: boolean;
-  /**
-   * True when the calling thread may be offered T3's Claude Artifacts tools: a signed-in login has
-   * artifacts, the thread's own provider does not already bring Claude's artifact tools, and no
-   * linked environment started the thread. `/mcp` reads it per request.
-   */
   readonly claudeArtifacts?: boolean;
   /** Set from `t3-tool-exposure` when an ACP client defers optional T3 MCP tools. */
   readonly toolExposure?: McpToolExposureMode | undefined;
@@ -292,7 +287,7 @@ export const hiddenUnlessWorkflowEvents = (): boolean => {
   return scope !== undefined && scope.thread === undefined && scope.workflows === true;
 };
 
-/** `McpSchema.EnabledWhen` for the Claude Artifacts tools. Discovery only: the handler checks again. */
+// Discovery only; the artifact tool handlers enforce these checks again.
 export const hiddenWithoutClaudeArtifacts = (): boolean => {
   const fiber = Fiber.getCurrent();
   const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);

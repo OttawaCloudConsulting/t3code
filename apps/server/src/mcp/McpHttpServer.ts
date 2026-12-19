@@ -353,18 +353,14 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
   const projections = yield* Effect.serviceOption(ProjectionStore.ProjectionStoreV2);
   const sessions = yield* Effect.serviceOption(SessionStore.SessionStore);
   const providerSnapshots = yield* Effect.serviceOption(ProviderRegistry.ProviderRegistry);
-  // In memory, so every request can afford it. The tools' handler checks the same again.
   const offersClaudeArtifacts = Effect.fnUntraced(function* (
     thread: McpInvocationContext.McpThreadCaller,
   ) {
     if (Option.isNone(providerSnapshots) || Option.isNone(projections)) return false;
     const browsing = (yield* providerSnapshots.value.getProviders).filter(
-      (provider) => provider.enabled && provider.browsesArtifacts === true,
+      (p) => p.enabled && p.browsesArtifacts === true,
     );
-    if (
-      browsing.length === 0 ||
-      browsing.some((provider) => provider.instanceId === thread.providerInstanceId)
-    ) {
+    if (browsing.length === 0 || browsing.some((p) => p.instanceId === thread.providerInstanceId)) {
       return false;
     }
     const shell = yield* projections.value

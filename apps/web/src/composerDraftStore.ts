@@ -106,7 +106,6 @@ import {
   terminalContextReference,
   threadContextReference,
   environmentContextReference,
-  artifactContextReference,
 } from "./lib/composerContextRecords";
 import { create } from "zustand";
 import { persist, type PersistStorage, type StorageValue } from "zustand/middleware";
@@ -864,14 +863,10 @@ interface ComposerDraftStoreState {
     threadRef: ComposerThreadTarget,
     records: ReadonlyArray<EnvironmentContextRecord>,
   ) => void;
-  addArtifactContexts: (
-    threadRef: ComposerThreadTarget,
-    records: ReadonlyArray<ArtifactContextRecord>,
-    options?: ComposerContextAddOptions,
-  ) => void;
   setArtifactContexts: (
     threadRef: ComposerThreadTarget,
     records: ReadonlyArray<ArtifactContextRecord>,
+    options?: ComposerContextAddOptions & { merge?: boolean },
   ) => void;
   clearPersistedAttachments: (threadRef: ComposerThreadTarget) => void;
   /** Resolves false when the write was deferred, so storage could not confirm the records yet. */
@@ -2980,7 +2975,7 @@ function toHydratedThreadDraft(
       ...(persistedDraft.previewAnnotations ?? []).map(previewAnnotationContextReference),
       ...(persistedDraft.threadContexts ?? []).map(threadContextReference),
       ...(persistedDraft.environmentContexts ?? []).map(environmentContextReference),
-      ...(persistedDraft.artifactContexts ?? []).map(artifactContextReference),
+      ...(persistedDraft.artifactContexts ?? []),
       ...files.map(fileContextReference),
     ]),
     images,
@@ -4676,71 +4671,51 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
             return { draftsByThreadKey: nextDraftsByThreadKey };
           });
         },
-        addArtifactContexts: (threadRef, records, options) => {
+        setArtifactContexts: (threadRef, records, options) => {
           const threadKey = resolveComposerDraftKey(get(), threadRef);
           if (!threadKey) return;
-          const existingIds = new Set(
-            (get().draftsByThreadKey[threadKey]?.artifactContexts ?? []).map(
-              (record) => record.contextId,
-            ),
-          );
-          const incoming = records.filter((record) => {
-            if (existingIds.has(record.contextId)) return false;
-            existingIds.add(record.contextId);
-            return true;
-          });
-          if (incoming.length === 0) return;
-          const references = incoming.map(artifactContextReference);
-          const placedAtCaret =
-            options?.appendReference !== false &&
-            options?.insertAtCaret !== false &&
-            (contextInsertionHandlers.get(threadKey)?.(references) ?? false);
+          const valid = records.filter(isArtifactContextRecord).map((r) => ({ ...r }));
+          const existingIds = options?.merge
+            ? new Set(get().draftsByThreadKey[threadKey]?.artifactContexts.map((r) => r.contextId))
+            : null;
+          const incoming = existingIds
+            ? valid.filter(
+                (r) => !existingIds.has(r.contextId) && (existingIds.add(r.contextId), true),
+              )
+            : valid;
+          if (options?.merge && incoming.length === 0) return;
+          const placed =
+            options?.merge &&
+            options.appendReference !== false &&
+            options.insertAtCaret !== false &&
+            (contextInsertionHandlers.get(threadKey)?.(incoming) ?? false);
           set((state) => {
             const existing = state.draftsByThreadKey[threadKey] ?? createEmptyThreadDraft();
-            const known = new Set(existing.artifactContexts.map((record) => record.contextId));
-            const accepted = incoming.filter((record) => !known.has(record.contextId));
-            if (accepted.length === 0) return state;
-            return {
-              draftsByThreadKey: {
-                ...state.draftsByThreadKey,
-                [threadKey]: {
-                  ...existing,
-                  prompt:
-                    placedAtCaret || options?.appendReference === false
-                      ? existing.prompt
-                      : ensureInlineContextReferences(
-                          existing.prompt,
-                          accepted.map(artifactContextReference),
-                        ),
-                  artifactContexts: [...existing.artifactContexts, ...accepted],
-                },
-              },
-            };
-          });
-        },
-        setArtifactContexts: (threadRef, records) => {
-          const threadKey = resolveComposerDraftKey(get(), threadRef);
-          if (!threadKey) return;
-          const artifactContexts = records
-            .filter(isArtifactContextRecord)
-            .map((record) => ({ ...record }));
-          set((state) => {
-            const existing = state.draftsByThreadKey[threadKey] ?? createEmptyThreadDraft();
-            const retainedIds = new Set(artifactContexts.map((record) => record.contextId));
             let prompt = existing.prompt;
-            for (const previous of existing.artifactContexts) {
-              if (retainedIds.has(previous.contextId)) continue;
-              prompt = removeInlineContextReference(prompt, previous.contextId).prompt;
+            let artifactContexts: ArtifactContextRecord[];
+            if (options?.merge) {
+              const known = new Set(existing.artifactContexts.map((r) => r.contextId));
+              const accepted = incoming.filter((r) => !known.has(r.contextId));
+              if (accepted.length === 0) return state;
+              artifactContexts = [...existing.artifactContexts, ...accepted];
+              if (!placed && options.appendReference !== false) {
+                prompt = ensureInlineContextReferences(prompt, accepted);
+              }
+            } else {
+              const retained = new Set(incoming.map((r) => r.contextId));
+              for (const prev of existing.artifactContexts) {
+                if (!retained.has(prev.contextId)) {
+                  prompt = removeInlineContextReference(prompt, prev.contextId).prompt;
+                }
+              }
+              artifactContexts = incoming;
+              prompt = ensureInlineContextReferences(prompt, artifactContexts);
             }
-            prompt = ensureInlineContextReferences(
-              prompt,
-              artifactContexts.map(artifactContextReference),
-            );
             const nextDraft = { ...existing, prompt, artifactContexts };
-            const nextDraftsByThreadKey = { ...state.draftsByThreadKey };
-            if (shouldRemoveDraft(nextDraft)) delete nextDraftsByThreadKey[threadKey];
-            else nextDraftsByThreadKey[threadKey] = nextDraft;
-            return { draftsByThreadKey: nextDraftsByThreadKey };
+            const next = { ...state.draftsByThreadKey };
+            if (shouldRemoveDraft(nextDraft)) delete next[threadKey];
+            else next[threadKey] = nextDraft;
+            return { draftsByThreadKey: next };
           });
         },
         removeReviewComment: (threadRef, commentId) => {
@@ -4902,7 +4877,7 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
                 ...current.reviewComments.map(reviewCommentContextReference),
                 ...current.threadContexts.map(threadContextReference),
                 ...current.environmentContexts.map(environmentContextReference),
-                ...current.artifactContexts.map(artifactContextReference),
+                ...current.artifactContexts,
                 ...current.previewAnnotations.map(previewAnnotationContextReference),
               ]),
               images: [],

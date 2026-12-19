@@ -24,12 +24,8 @@ const record: ArtifactContextRecord = {
   title: "Plan",
   url: "https://claude.ai/artifact/short",
 };
-const chip = formatComposerContextReference({
-  kind: "artifact",
-  contextId: record.contextId,
-  label: record.label,
-});
-const message = (overrides: Parameters<typeof makeMessage>[3]) =>
+const chip = formatComposerContextReference(record);
+const message = (overrides: Parameters<typeof makeMessage>[3] = {}) =>
   makeMessage(
     ThreadId.make("thread"),
     MessageId.make("message"),
@@ -43,16 +39,16 @@ const message = (overrides: Parameters<typeof makeMessage>[3]) =>
   );
 
 describe("attachedByUser", () => {
-  it("counts an artifact the user attached and the text they typed", () => {
-    expect(attachedByUser([message({})])).toEqual({ records: [record], text: `Read ${chip}` });
+  it("counts user-attached records and typed text, and excludes agent links", () => {
+    expect(attachedByUser([message()])).toEqual({ records: [record], text: `Read ${chip}` });
+    expect(attachedByUser([message({ createdBy: "agent", text: record.url })]).text).toBe("");
   });
 
-  // An agent that could name an artifact could reach every private page of the account.
   it.each([
-    ["an agent", { createdBy: "agent" as const, creationSource: "mcp" as const }],
-    ["a scheduled task", { scheduledTaskId: ScheduledTaskId.make("task") }],
+    ["agent", { createdBy: "agent" as const, creationSource: "mcp" as const }],
+    ["scheduled task", { scheduledTaskId: ScheduledTaskId.make("task") }],
     [
-      "a guest",
+      "guest",
       {
         context: {
           version: 1 as const,
@@ -61,14 +57,9 @@ describe("attachedByUser", () => {
         },
       },
     ],
-    ["a message that no longer names it", { text: "Read it" }],
-  ])("counts nothing sent by %s", (_, overrides) => {
+    ["unreferenced text", { text: "Read it" }],
+  ])("ignores %s", (_, overrides) => {
     expect(attachedByUser([message(overrides)]).records).toEqual([]);
-  });
-
-  it("keeps a link an agent sent out of the text a read may match", () => {
-    const sent = message({ createdBy: "agent", text: "https://claude.ai/artifact/short" });
-    expect(attachedByUser([sent]).text).toBe("");
   });
 });
 
@@ -85,11 +76,10 @@ describe("editConsent", () => {
 });
 
 describe("editQuestion", () => {
-  // The person's approval covers the whole call, so the question may leave none of it out.
-  it("shows every replacement whole, each on its own line", () => {
-    const edits = Array.from({ length: 7 }, (_, index) => ({
-      oldText: `old ${index} ${"x".repeat(200)}`,
-      newText: `new ${index}\n8. Replace: "nothing"`,
+  it("quotes every replacement whole on its own line and rejects oversized edits", () => {
+    const edits = Array.from({ length: 7 }, (_, i) => ({
+      oldText: `old ${i} ${"x".repeat(200)}`,
+      newText: `new ${i}\n8. Replace: "nothing"`,
     }));
     const question = editQuestion(record, edits);
     for (const edit of edits) {
@@ -97,9 +87,6 @@ describe("editQuestion", () => {
       expect(question).toContain(JSON.stringify(edit.newText));
     }
     expect(question?.split("\n")).toHaveLength(1 + 2 * edits.length);
-  });
-
-  it("asks nothing when the edits are more than a person can be shown", () => {
     expect(editQuestion(record, [{ oldText: "a", newText: "b".repeat(4_000) }])).toBeUndefined();
   });
 });

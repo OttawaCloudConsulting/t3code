@@ -468,8 +468,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
       new ProviderDriverError({ driver: DRIVER_KIND, instanceId, detail: cause.message, cause });
     const artifacts: NonNullable<ProviderInstance["artifacts"]> = {
       list: claudeArtifacts.list.pipe(Effect.mapError(artifactsFailure)),
-      read: (artifactId) =>
-        claudeArtifacts.read(artifactId).pipe(Effect.mapError(artifactsFailure)),
+      read: (id) => claudeArtifacts.read(id).pipe(Effect.mapError(artifactsFailure)),
       source: (input) => claudeArtifacts.source(input).pipe(Effect.mapError(artifactsFailure)),
       edit: (input) => claudeArtifacts.edit(input).pipe(Effect.mapError(artifactsFailure)),
     };

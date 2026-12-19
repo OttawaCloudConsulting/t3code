@@ -469,7 +469,6 @@ export interface ChatComposerHandle {
     detectTrigger?: boolean;
   }) => void;
   addTerminalContext: (selection: TerminalContextSelection) => void;
-  /** Attaches a Claude Artifact to the draft; false when the composer takes no input now. */
   addArtifactContext: (selection: ArtifactSelection) => boolean;
   getSendContext: () => {
     answeringPendingUserInput: boolean;
@@ -1694,9 +1693,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const setComposerDraftEnvironmentContexts = useComposerDraftStore(
     (store) => store.setEnvironmentContexts,
   );
-  const addComposerDraftArtifactContexts = useComposerDraftStore(
-    (store) => store.addArtifactContexts,
-  );
   const setComposerDraftArtifactContexts = useComposerDraftStore(
     (store) => store.setArtifactContexts,
   );
@@ -2136,20 +2132,17 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       setComposerDraftEnvironmentContexts(composerDraftTarget, nextEnvironments);
     }
 
-    const liveArtifactIds = new Set<string>(
-      composerArtifactContexts.map((record) => record.contextId),
-    );
-    const restoredArtifacts = [...referenced].flatMap((contextId) => {
-      if (liveArtifactIds.has(contextId)) return [];
-      const record = retained.artifacts.get(contextId);
+    const liveArtifactIds = new Set<string>(composerArtifactContexts.map((r) => r.contextId));
+    const restoredArtifacts = [...referenced].flatMap((id) => {
+      const record = liveArtifactIds.has(id) ? undefined : retained.artifacts.get(id);
       return record ? [record] : [];
     });
     const nextArtifacts = [
-      ...composerArtifactContexts.filter((record) => referenced.has(record.contextId)),
+      ...composerArtifactContexts.filter((r) => referenced.has(r.contextId)),
       ...restoredArtifacts,
     ];
-    for (const record of composerArtifactContexts) {
-      if (!referenced.has(record.contextId)) retained.artifacts.set(record.contextId, record);
+    for (const r of composerArtifactContexts) {
+      if (!referenced.has(r.contextId)) retained.artifacts.set(r.contextId, r);
     }
     if (nextArtifacts.length !== composerArtifactContexts.length || restoredArtifacts.length > 0) {
       setComposerDraftArtifactContexts(composerDraftTarget, nextArtifacts);
@@ -4658,10 +4651,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         });
       },
       addArtifactContext: (selection) => {
-        // An open question owns the composer, and its answer would not carry the artifact.
         if (speechInput.freezesEditor || pendingUserInputs.length > 0 || projectSelectionRequired)
           return false;
-        addComposerDraftArtifactContexts(composerDraftTarget, [artifactContextRecord(selection)]);
+        setComposerDraftArtifactContexts(composerDraftTarget, [artifactContextRecord(selection)], {
+          merge: true,
+        });
         focusComposer();
         return true;
       },
@@ -4747,7 +4741,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       composerTerminalContexts,
       insertComposerDraftTerminalContext,
       setComposerDraftReplyTo,
-      addComposerDraftArtifactContexts,
+      setComposerDraftArtifactContexts,
       insertComposerTextStable,
       insertComposerTextAtEndStable,
       promptRef,

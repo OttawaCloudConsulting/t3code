@@ -95,7 +95,6 @@ import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
   AuthPreviewOperateScope,
-  AuthProvidersManageScope,
   AuthTerminalOperateScope,
   missingWorkspacePath,
   WORKSPACE_MISSING_ERROR_CODE,
@@ -461,7 +460,7 @@ import { observeResize } from "~/lib/observeResize";
 import { ThreadVisitWatermark } from "./chat/ThreadVisitWatermark";
 import { ChatTerminalDrawers } from "./chat/ChatTerminalDrawers";
 import { RightPanelTerminalReconciler } from "./PersistentThreadTerminals";
-import { providerArtifactAccounts } from "./artifacts/ProviderArtifactsPanel";
+import { useCanBrowseArtifacts } from "./artifacts/ProviderArtifactsPanel";
 import { ChatRightPanel } from "./chat/ChatRightPanel";
 import type { RightPanelTabsHandle } from "./RightPanelTabs";
 import { pastedSecretReferenceFiles } from "@t3tools/client-runtime/secret-request";
@@ -2463,12 +2462,7 @@ export default function ChatView(props: ChatViewProps) {
     childSubagentShells,
     reopenedRemoteTaskIds: reopenedRemoteTasks,
   });
-  // The account's artifacts are private documents, read with the grant that manages its sign-in.
-  const canBrowseArtifacts = useEnvironmentScope(environmentId, AuthProvidersManageScope);
-  const artifactsSurfaceAvailable =
-    canBrowseArtifacts &&
-    activeThreadRef !== null &&
-    providerArtifactAccounts(providersByEnvironment.get(activeThreadRef.environmentId)).length > 0;
+  const artifactsSurfaceAvailable = useCanBrowseArtifacts(activeThreadRef?.environmentId ?? null);
   const subagentsSurfaceAvailable =
     isServerThread &&
     activeThreadId !== null &&

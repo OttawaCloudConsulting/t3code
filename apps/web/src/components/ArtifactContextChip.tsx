@@ -1,21 +1,24 @@
 import { type ArtifactContextRecord, ProviderInstanceId } from "@t3tools/contracts";
 import { Schema } from "effect";
 import { useGT } from "gt-react";
+import { use } from "react";
 
 import { ClaudeAI } from "~/components/Icons";
-import type { ArtifactSelection } from "~/rightPanelStore";
+import { useRightPanelStore } from "~/rightPanelStore";
+import { TimelineRowCtx } from "./chat/timelineRowContext";
+import { ComposerContextActionsContext } from "./composerContextActions";
 import { ContextChip, ContextChipLabel } from "./ContextChip";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 
 const isProviderInstanceId = Schema.is(ProviderInstanceId);
 
-/** Inline chip for an attached Claude Artifact, in the composer and in sent messages. */
 export function ArtifactContextChip(props: {
   record: Pick<ArtifactContextRecord, "instanceId" | "artifactId" | "title" | "url" | "external">;
-  onOpen: (selection: ArtifactSelection) => void;
   copyMarkdown?: string;
 }) {
   const gt = useGT();
+  const timeline = use(TimelineRowCtx);
+  const { openArtifact } = use(ComposerContextActionsContext);
   const { instanceId, artifactId, url } = props.record;
   const title = props.record.title || gt`Untitled`;
   const external = props.record.external === true;
@@ -31,7 +34,13 @@ export function ArtifactContextChip(props: {
           aria-label={gt`Claude Artifact, ${{ title }}`}
           data-markdown-copy={props.copyMarkdown}
           {...(selection
-            ? { render: <button type="button" />, onClick: () => props.onOpen(selection) }
+            ? {
+                render: <button type="button" />,
+                onClick: () =>
+                  timeline?.threadRef
+                    ? useRightPanelStore.getState().openArtifact(timeline.threadRef, selection)
+                    : openArtifact(selection),
+              }
             : { tabIndex: 0 })}
         >
           <ClaudeAI />

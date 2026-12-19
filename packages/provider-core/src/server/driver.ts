@@ -43,11 +43,6 @@ export type ProviderWorkspaceSnapshot = ServerProvider &
     readonly workspaceModelsPending?: boolean;
   };
 
-export interface ProviderArtifactTranscript {
-  readonly refused: boolean;
-  readonly text: string;
-}
-
 export interface ProviderInstance {
   readonly instanceId: ProviderInstanceId;
   readonly driverKind: ProviderDriverKind;
@@ -80,26 +75,21 @@ export interface ProviderInstance {
   readonly consumeResetCredit?: (
     creditId: string | undefined,
   ) => Effect.Effect<ProviderConsumeResetCreditOutcome, ProviderDriverError>;
-  /**
-   * Pages the signed-in account hosts. Runs only on a person's request: it may start the provider.
-   * The snapshot's `browsesArtifacts` says whether the current login is likely to have any.
-   */
   readonly artifacts?: {
     readonly list: Effect.Effect<ProviderListArtifactsResult, ProviderDriverError>;
     readonly read: (
       artifactId: string,
     ) => Effect.Effect<ProviderReadArtifactResult, ProviderDriverError>;
-    /** The page as an agent reads it, in the provider's own words. */
     readonly source: (input: {
       readonly artifact: string;
       readonly offset?: number | undefined;
       readonly limit?: number | undefined;
-    }) => Effect.Effect<ProviderArtifactTranscript, ProviderDriverError>;
+    }) => Effect.Effect<{ readonly refused: boolean; readonly text: string }, ProviderDriverError>;
     readonly edit: (input: {
       readonly artifactId: string;
       readonly baseVersion: string;
       readonly edits: ReadonlyArray<{ readonly oldText: string; readonly newText: string }>;
-    }) => Effect.Effect<ProviderArtifactTranscript, ProviderDriverError>;
+    }) => Effect.Effect<{ readonly refused: boolean; readonly text: string }, ProviderDriverError>;
   };
   readonly orchestrationAdapter: ProviderAdapter.ProviderAdapter["Service"];
   readonly textGeneration: ProviderTextGeneration;

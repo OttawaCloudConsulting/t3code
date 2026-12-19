@@ -247,11 +247,6 @@ export const EnvironmentContextRecord = Schema.Struct({
 });
 export type EnvironmentContextRecord = typeof EnvironmentContextRecord.Type;
 
-/**
- * A page the signed-in provider account hosts (a Claude Artifact), attached so an agent reads or
- * changes it. Only identity travels; the agent fetches the page, and the server lets it reach
- * only artifacts attached this way.
- */
 export const ArtifactContextRecord = Schema.Struct({
   ...recordBase,
   kind: Schema.Literal("artifact"),
@@ -259,7 +254,6 @@ export const ArtifactContextRecord = Schema.Struct({
   artifactId: TrimmedNonEmptyString.check(Schema.isMaxLength(255)),
   title: ContextLabel,
   url: PageUrl.check(Schema.isPattern(/^https:\/\/claude\.ai\//)),
-  /** The page opens on claude.ai because T3 cannot render it. */
   external: Schema.optionalKey(Schema.Boolean),
 });
 export type ArtifactContextRecord = typeof ArtifactContextRecord.Type;

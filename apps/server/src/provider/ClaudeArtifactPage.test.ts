@@ -22,8 +22,7 @@ const page = (files: Record<string, ClaudeArtifactFile>) => {
 const fromData = (url: string) => Buffer.from(url.slice(url.indexOf(",") + 1), "base64").toString();
 
 describe("claudeArtifactPage", () => {
-  it("carries each of the page's own files in the address that named it", () => {
-    const dot = file("image/png", "PNG");
+  it("inlines own assets across HTML, CSS, srcset, and leaves external URLs and links intact", () => {
     const html = page({
       "index.html": file(
         "text/html",
@@ -34,7 +33,7 @@ describe("claudeArtifactPage", () => {
       ),
       "css/site.css": file("text/css", '.a{background:url("../img/dot.png")} .b{color:red}'),
       "js/app.js": file("text/javascript", "run()"),
-      "img/dot.png": dot,
+      "img/dot.png": file("image/png", "PNG"),
     });
     const png = data("image/png", "PNG");
     const css = data("text/css", `.a{background:url("${png}")} .b{color:red}`);
@@ -42,11 +41,10 @@ describe("claudeArtifactPage", () => {
     expect(html).toContain(`<script defer="" src="${data("text/javascript", "run()")}"></script>`);
     expect(html).toContain(`<body style="background:url(&quot;${png}&quot;)">`);
     expect(html).toContain(`<img src="${png}" srcset="${png} 1x, img/big.png 2x">`);
-    // What is not the page's own stays as written: another host, and a link to follow.
     expect(html).toContain('<img src="https://example.com/a.png"><a href="css/site.css">');
   });
 
-  it("gives a module the address of each of the page's modules it imports", () => {
+  it("rewrites relative module specifiers and import.meta.url, and prepends a safe loader", () => {
     const html = page({
       "index.html": file("text/html", '<script type="module" src="js/app.js"></script>'),
       "js/app.js": file(
@@ -56,28 +54,26 @@ describe("claudeArtifactPage", () => {
       ),
       "js/util.js": file("text/javascript", "export const a = 1;"),
     });
-    const module = /<script type="module" src="(data:text\/javascript;base64,[^"]+)">/.exec(
+    const mod = /<script type="module" src="(data:text\/javascript;base64,[^"]+)">/.exec(
       html ?? "",
     )?.[1];
-    expect(fromData(module ?? "")).toBe(
+    expect(fromData(mod ?? "")).toBe(
       `import{a}from"${ORIGIN}/js/util.js";import "${ORIGIN}/js/util.js";import x from "https://unpkg.com/x";` +
         `const lazy=()=>import("${ORIGIN}/js/util.js");fetch(new URL("../data.json","${ORIGIN}/js/app.js"));`,
     );
-  });
 
-  it("starts the page with a script that answers its own addresses from the files it carries", () => {
-    const html = page({
+    const withLoader = page({
       "index.html": file("text/html", "<head><title>t</title></head><body>hi"),
       "data/a.json": file("application/json", '{"a":"</script><script>alert(1)"}'),
     });
-    expect(html).toMatch(/^<html><head><script>\(\(\) => \{/);
-    expect(html).toContain(
+    expect(withLoader).toMatch(/^<html><head><script>\(\(\) => \{/);
+    expect(withLoader).toContain(
       `const files = {"/data/a.json":"${data("application/json", '{"a":"</script><script>alert(1)"}')}"};`,
     );
-    expect(html?.match(/<script/g)).toHaveLength(1);
+    expect(withLoader?.match(/<script/g)).toHaveLength(1);
   });
 
-  it("leaves a page that frames one of its own documents to claude.ai", () => {
+  it("falls back to external on self-framing pages, missing index, and expanding CSS @import chains", () => {
     expect(
       built({
         "index.html": file("text/html", '<iframe src="inner.html"></iframe>'),
@@ -88,9 +84,6 @@ describe("claudeArtifactPage", () => {
       kind: "external",
       reason: "files",
     });
-  });
-
-  it("leaves a page whose small files name each other into a huge one to claude.ai", () => {
     const sheets = Array.from({ length: 30 }, (_, at) => [
       `${at}.css`,
       file("text/css", `@import "${at + 1}.css";@import "${at + 1}.css";`),
@@ -120,34 +113,37 @@ describe("claudeSlidesDocument", () => {
     });
   const body = (html: string | undefined) => html?.slice(html.indexOf("<body>")) ?? "";
 
-  it("shows the slides in the deck's order, then any it leaves out, each closed off from the next", () => {
-    const html = deck({
-      a: '<section id="a"><div><p>A</section>',
-      b: '<section id="b"><h1>B</h1></section><p>after</p>',
-      z: '<section id="z">Z</section>',
-    });
-    expect(body(html)).toBe(
+  it("orders, isolates, strips scripts/embeds/skipped slides, and inlines assets", () => {
+    expect(
+      body(
+        deck({
+          a: '<section id="a"><div><p>A</section>',
+          b: '<section id="b"><h1>B</h1></section><p>after</p>',
+          z: '<section id="z">Z</section>',
+        }),
+      ),
+    ).toBe(
       '<body><t3-slide><t3-stage><section id="b"><h1>B</h1></section></t3-stage></t3-slide>' +
         '<t3-slide><t3-stage><section id="a"><div><p>A</p></div></section></t3-stage></t3-slide>' +
         '<t3-slide><t3-stage><section id="z">Z</section></t3-stage></t3-slide></body></html>',
     );
-  });
-
-  it("leaves out skipped slides and what only the editor can run or lay out", () => {
-    const html = deck(
-      {
-        a: '<section id="a"><p class="note fragment">step</p><p class="fragment visible">seen</p><x-embed style="left:0"><script>x()</script><p>live</p></x-embed><script>y()</script><img src="/_blob/abc"><img src="/_blob/missing"><div style="background:url(/_blob/abc)"></div></section>',
-        b: '<section id="b" hidden>skipped</section>',
-        c: '<section id="c" data-flat>flat</section>',
-      },
-      { assets: { "_blob/abc": "data:image/png;base64,AA==" } },
-    );
-    expect(body(html)).toBe(
+    expect(
+      body(
+        deck(
+          {
+            a: '<section id="a"><p class="note fragment">step</p><p class="fragment visible">seen</p><x-embed style="left:0"><script>x()</script><p>live</p></x-embed><script>y()</script><img src="/_blob/abc"><img src="/_blob/missing"><div style="background:url(/_blob/abc)"></div></section>',
+            b: '<section id="b" hidden>skipped</section>',
+            c: '<section id="c" data-flat>flat</section>',
+          },
+          { assets: { "_blob/abc": "data:image/png;base64,AA==" } },
+        ),
+      ),
+    ).toBe(
       '<body><t3-slide><t3-stage><section id="a"><p class="note fragment visible">step</p><p class="fragment visible">seen</p><x-embed style="left:0"></x-embed><img src="data:image/png;base64,AA=="><img src="/_blob/missing"><div style="background:url(&quot;data:image/png;base64,AA==&quot;)"></div></section></t3-stage></t3-slide></body></html>',
     );
   });
 
-  it("sizes slides from the deck and takes fonts only as the deck format allows them", () => {
+  it("sizes slides, validates fonts, escapes CSS, and rejects decks without format", () => {
     const html = deck(
       { a: '<section id="a"></section>' },
       {
@@ -176,9 +172,6 @@ describe("claudeSlidesDocument", () => {
       '@font-face { font-family: "Brand Sans"; src: url("data:font/woff2;base64,AA=="); font-weight: 300 800; font-style: italic }',
     ]);
     expect(html).toContain("<style>h1{color:red}<\\/style><p>escaped</style>");
-  });
-
-  it("leaves a deck without the shared stylesheet format to its editor", () => {
     expect(
       deck({ a: '<section id="a"></section>' }, { index: '{"v":4,"order":["a"]}' }),
     ).toBeUndefined();

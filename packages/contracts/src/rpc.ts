@@ -444,12 +444,7 @@ import {
   ProviderConsumeResetCreditInput,
   ProviderConsumeResetCreditResult,
 } from "./providerUsageLimits.ts";
-import {
-  ProviderListArtifactsInput,
-  ProviderListArtifactsResult,
-  ProviderReadArtifactInput,
-  ProviderReadArtifactResult,
-} from "./providerArtifacts.ts";
+import { ProviderListArtifactsResult, ProviderReadArtifactResult } from "./providerArtifacts.ts";
 import { UsagePricing, UsageReadError, UsageSummary, UsageSummaryInput } from "./usage.ts";
 import {
   StorageCleanupReport,
@@ -922,13 +917,13 @@ const WsProviderConsumeResetCreditRpc = Rpc.make(WS_METHODS.providerConsumeReset
 });
 
 const WsProviderListArtifactsRpc = Rpc.make(WS_METHODS.providerListArtifacts, {
-  payload: ProviderListArtifactsInput,
+  payload: Schema.Struct({ instanceId: ProviderInstanceId }),
   success: ProviderListArtifactsResult,
   error: ProviderSetupRpcError,
 });
 
 const WsProviderReadArtifactRpc = Rpc.make(WS_METHODS.providerReadArtifact, {
-  payload: ProviderReadArtifactInput,
+  payload: Schema.Struct({ instanceId: ProviderInstanceId, artifactId: TrimmedNonEmptyString }),
   success: ProviderReadArtifactResult,
   error: ProviderSetupRpcError,
 });

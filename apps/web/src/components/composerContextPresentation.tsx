@@ -581,11 +581,6 @@ function ComposerThreadContextChip(props: { record: ThreadContextRecord }) {
   );
 }
 
-function ComposerArtifactContextChip(props: { record: ArtifactContextRecord }) {
-  const { openArtifact } = use(ComposerContextActionsContext);
-  return <ArtifactContextChip record={props.record} onOpen={openArtifact} />;
-}
-
 function UnresolvedContextChip(props: { label: string }) {
   const gt = useGT();
   return (
@@ -720,7 +715,7 @@ const composerContextPresentationRegistry = createContextPresentationRegistry<
       canRender: (entry) => entry.kind === "artifact",
       render: (entry, context) =>
         entry.kind === "artifact" ? (
-          <ComposerArtifactContextChip record={entry.record} />
+          <ArtifactContextChip record={entry.record} />
         ) : (
           <UnresolvedContextChip label={context.label} />
         ),

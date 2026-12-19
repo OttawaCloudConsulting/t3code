@@ -153,9 +153,6 @@ export function useComposerContextImport(input: {
   const addComposerDraftEnvironmentContexts = useComposerDraftStore(
     (store) => store.addEnvironmentContexts,
   );
-  const addComposerDraftArtifactContexts = useComposerDraftStore(
-    (store) => store.addArtifactContexts,
-  );
   const createAssetUrl = useAtomQueryRunner(assetEnvironment.createUrl, { reportFailure: false });
   const loadThreadTranscript = useAtomCommand(orchestrationEnvironment.threadTranscript, {
     reportFailure: false,
@@ -538,9 +535,9 @@ export function useComposerContextImport(input: {
           break;
         }
         case "artifact": {
-          // An answer to an agent's question carries no artifacts.
           if (questionAttachmentTarget !== null) break;
-          addComposerDraftArtifactContexts(composerDraftTarget, [record], {
+          useComposerDraftStore.getState().setArtifactContexts(composerDraftTarget, [record], {
+            merge: true,
             appendReference: false,
           });
           rewritten.set(record.contextId, record.contextId);

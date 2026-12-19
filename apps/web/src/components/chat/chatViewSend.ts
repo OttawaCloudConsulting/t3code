@@ -359,7 +359,10 @@ export async function rewindToMessage(input: {
     store.addEnvironmentContexts(draftTarget, mentions.environmentContexts, {
       appendReference: false,
     });
-    store.addArtifactContexts(draftTarget, mentions.artifactContexts, { appendReference: false });
+    store.setArtifactContexts(draftTarget, mentions.artifactContexts, {
+      merge: true,
+      appendReference: false,
+    });
     store.addTerminalContexts(
       draftTarget,
       terminalContexts.filter((context) =>

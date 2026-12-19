@@ -3463,27 +3463,21 @@ const layerWsRpc = (
           ) => Effect.Effect<A, ProviderDriverError>,
         ) {
           const instance = yield* providerInstances.getInstance(instanceId);
-          if (instance === undefined || !instance.enabled || instance.artifacts === undefined) {
+          if (!instance?.enabled || !instance.artifacts) {
             return yield* new ProviderSetupError({
               instanceId,
               operation,
-              detail:
-                instance === undefined
-                  ? "Provider instance not found."
-                  : instance.enabled
-                    ? "This provider has no artifacts."
-                    : "This provider is disabled.",
+              detail: !instance
+                ? "Provider instance not found."
+                : instance.enabled
+                  ? "This provider has no artifacts."
+                  : "This provider is disabled.",
             });
           }
           return yield* run(instance.artifacts).pipe(
             Effect.mapError(
-              (error) =>
-                new ProviderSetupError({
-                  instanceId,
-                  operation,
-                  detail: error.detail,
-                  cause: error,
-                }),
+              (cause) =>
+                new ProviderSetupError({ instanceId, operation, detail: cause.detail, cause }),
             ),
           );
         });

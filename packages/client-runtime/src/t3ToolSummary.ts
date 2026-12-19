@@ -1576,48 +1576,20 @@ export function summarizeT3ToolCalls(
     }
     case "artifact-read": {
       const count = selected.length;
-      label = done
-        ? resolve(
-            msg`${plural(
-              { count },
-              {
-                one: part`Read ${{ count }} Claude Artifact`,
-                other: part`Read ${{ count }} Claude Artifacts`,
-              },
-            )}`,
-          )
-        : resolve(
-            msg`${plural(
-              { count },
-              {
-                one: part`Tried to read ${{ count }} Claude Artifact`,
-                other: part`Tried to read ${{ count }} Claude Artifacts`,
-              },
-            )}`,
-          );
+      label = resolve(
+        done
+          ? msg`${plural({ count }, { one: part`Read ${{ count }} Claude Artifact`, other: part`Read ${{ count }} Claude Artifacts` })}`
+          : msg`${plural({ count }, { one: part`Tried to read ${{ count }} Claude Artifact`, other: part`Tried to read ${{ count }} Claude Artifacts` })}`,
+      );
       break;
     }
     case "artifact-edit": {
       const count = selected.length;
-      label = done
-        ? resolve(
-            msg`${plural(
-              { count },
-              {
-                one: part`Edited ${{ count }} Claude Artifact`,
-                other: part`Edited ${{ count }} Claude Artifacts`,
-              },
-            )}`,
-          )
-        : resolve(
-            msg`${plural(
-              { count },
-              {
-                one: part`Tried to edit ${{ count }} Claude Artifact`,
-                other: part`Tried to edit ${{ count }} Claude Artifacts`,
-              },
-            )}`,
-          );
+      label = resolve(
+        done
+          ? msg`${plural({ count }, { one: part`Edited ${{ count }} Claude Artifact`, other: part`Edited ${{ count }} Claude Artifacts` })}`
+          : msg`${plural({ count }, { one: part`Tried to edit ${{ count }} Claude Artifact`, other: part`Tried to edit ${{ count }} Claude Artifacts` })}`,
+      );
       break;
     }
     case "theme-read": {

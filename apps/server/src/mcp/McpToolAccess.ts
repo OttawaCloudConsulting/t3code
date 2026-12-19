@@ -176,21 +176,15 @@ export const actsAsCaller = <P, A, E, R>(handle: (params: P) => Effect.Effect<A,
     undefined,
   );
 
-/**
- * Acts for a thread this environment's own user runs, on something of theirs outside the
- * workspace. Outside clients and work a linked environment started have no part in it. The handler
- * gets the caller, for its modes, and `check` to run again after it has waited on the user.
- */
+export type LocalThreadCaller = Caller & { readonly caller: NonNullable<Caller["caller"]> };
+
+// Local user threads only (no outside or linked callers); passes `check` for post-wait rechecks.
 export const actsAsLocalThread = <P, A, E, R>(
   what: string,
   handle: (
     params: P,
-    caller: Caller & { readonly caller: NonNullable<Caller["caller"]> },
-    check: Effect.Effect<
-      Caller & { readonly caller: NonNullable<Caller["caller"]> },
-      OrchestratorMcpFailure,
-      CheckServices
-    >,
+    caller: LocalThreadCaller,
+    check: Effect.Effect<LocalThreadCaller, OrchestratorMcpFailure, CheckServices>,
   ) => Effect.Effect<A, E, R>,
 ) => {
   const check = requireThreadCaller.pipe(
@@ -208,7 +202,7 @@ export const actsAsLocalThread = <P, A, E, R>(
     ),
   );
   return declare(
-    (params: P) => check.pipe(Effect.flatMap((caller) => handle(params, caller, check))),
+    (params: P) => check.pipe(Effect.flatMap((c) => handle(params, c, check))),
     undefined,
   );
 };
