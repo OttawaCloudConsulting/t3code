@@ -6,7 +6,7 @@ import {
   claudeSlidesDocument,
 } from "./ClaudeArtifactPage.ts";
 
-const ORIGIN = "https://9f10fd6c-b901-4dd2-9ca6-0fdf28117587.frame.claudeusercontent.com";
+const ORIGIN = "https://11111111-1111-4111-8111-111111111111.frame.claudeusercontent.com";
 const file = (type: string, text: string): ClaudeArtifactFile => ({
   type,
   bytes: new TextEncoder().encode(text),

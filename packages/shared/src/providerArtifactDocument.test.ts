@@ -20,8 +20,8 @@ describe("providerArtifactDocument", () => {
   });
 
   it("scopes base-uri and /_runtime/ to valid UUID origins only", () => {
-    const id = "9F10FD6C-b901-4dd2-9ca6-0fdf28117587";
-    const origin = "https://9f10fd6c-b901-4dd2-9ca6-0fdf28117587.frame.claudeusercontent.com";
+    const id = "AAAAAAAA-1111-4111-8111-111111111111";
+    const origin = "https://aaaaaaaa-1111-4111-8111-111111111111.frame.claudeusercontent.com";
     const wrapped = providerArtifactDocument("<!doctype html><title>t</title>", { artifactId: id });
     expect(wrapped).toContain(
       `srcdoc="&lt;!doctype html>&lt;base href=&quot;${origin}/&quot; target=&quot;_blank&quot;>&lt;title>`,

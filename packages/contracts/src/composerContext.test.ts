@@ -117,7 +117,7 @@ const knownRecords: Record<(typeof COMPOSER_CONTEXT_KINDS)[number], Record<strin
     kind: "artifact",
     label: "Launch plan",
     instanceId: "claudeAgent",
-    artifactId: "9f10fd6c-b901-4dd2-9ca6-0fdf28117587",
+    artifactId: "11111111-1111-4111-8111-111111111111",
     title: "Launch plan",
     url: "https://claude.ai/artifact/abc123",
   },
