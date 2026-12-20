@@ -300,12 +300,21 @@ const byteLength = (files: Iterable<ClaudeArtifactFile>) => {
   return total;
 };
 
+export const claudeArtifactsQueryOptions = (
+  input: Omit<Parameters<typeof buildClaudeCapabilitiesProbeQueryOptions>[0], "managedMcpConfig">,
+) => ({
+  ...buildClaudeCapabilitiesProbeQueryOptions({
+    ...input,
+    environment: { ...input.environment, CLAUDE_CODE_ARTIFACT: "1" },
+    managedMcpConfig: true,
+  }),
+  // Drop user/project settings so their hooks, plugins, and MCP servers never run here.
+  settingSources: [],
+});
+
 function startClaudeArtifactsQuery(
   query: (typeof import("@anthropic-ai/claude-agent-sdk"))["query"],
-  input: Omit<
-    Parameters<typeof buildClaudeCapabilitiesProbeQueryOptions>[0],
-    "abortController" | "managedMcpConfig"
-  >,
+  input: Omit<Parameters<typeof claudeArtifactsQueryOptions>[0], "abortController">,
 ) {
   const abortController = new AbortController();
   const session = query({
@@ -315,21 +324,13 @@ function startClaudeArtifactsQuery(
         abortController.signal.addEventListener("abort", () => r(), { once: true }),
       );
     })(),
-    options: {
-      ...buildClaudeCapabilitiesProbeQueryOptions({
-        ...input,
-        abortController,
-        managedMcpConfig: true,
-      }),
-      // Drop user/project settings so their hooks, plugins, and MCP servers never run here.
-      settingSources: [],
-    },
+    options: claudeArtifactsQueryOptions({ ...input, abortController }),
   });
   return { session, close: () => (abortController.abort(), session.close()) };
 }
 
 // Talks to Claude Code's built-in artifacts server without a model turn; Claude Code serves it
-// only to a recognised entrypoint with built-in tools on and no strict MCP config.
+// only to a recognised entrypoint with artifacts and built-in tools on and no strict MCP config.
 export const makeClaudeArtifacts = Effect.fn("makeClaudeArtifacts")(function* (input: {
   readonly settings: ClaudeSettings;
   readonly environment: NodeJS.ProcessEnv;

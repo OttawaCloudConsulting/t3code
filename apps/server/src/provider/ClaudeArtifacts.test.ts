@@ -4,6 +4,7 @@ import {
   claudeArtifactDeclaresCapabilities,
   claudeArtifactEditRefusal,
   claudeArtifactFileCount,
+  claudeArtifactsQueryOptions,
   claudeLoginBrowsesArtifacts,
   parseClaudeArtifactAsset,
   parseClaudeArtifactDocument,
@@ -43,6 +44,21 @@ describe("claudeLoginBrowsesArtifacts", () => {
     [{ status: "unauthenticated", type: "max" }, false],
   ] as const)("%j -> %s", (auth, ok) => {
     expect(claudeLoginBrowsesArtifacts(auth)).toBe(ok);
+  });
+});
+
+describe("claudeArtifactsQueryOptions", () => {
+  it("keeps Claude Code's artifacts server on when the environment turns artifact tools off", () => {
+    const options = claudeArtifactsQueryOptions({
+      executablePath: "claude",
+      abortController: new AbortController(),
+      environment: { CLAUDE_CODE_ARTIFACT: "0" },
+      cwd: undefined,
+      spawnVia: undefined,
+    });
+    expect(options.env?.CLAUDE_CODE_ARTIFACT).toBe("1");
+    expect(options.strictMcpConfig).toBeUndefined();
+    expect(options.settingSources).toEqual([]);
   });
 });
 
