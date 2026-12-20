@@ -12,6 +12,7 @@ import { executeAtomQuery } from "@t3tools/client-runtime/state/runtime";
 import {
   type ActiveTurnComposerAction,
   composerRunsDraftLocally,
+  FORK_UNAVAILABLE,
 } from "@t3tools/client-runtime/state/composer-dispatch";
 import type {
   ThreadPendingApproval,
@@ -53,6 +54,7 @@ import {
   type ComposerTrigger,
   detectComposerTrigger,
   isClearComposerCommand,
+  isForkComposerCommand,
   isTriggerAtPromptStart,
   parseSideChatCommand,
   replaceTextRange,
@@ -136,6 +138,7 @@ import {
   composerDraftKey,
   endQueuedRunEdit,
   isCurrentQueuedRunEdit,
+  keptQueuedEditAttachments,
   removeQueuedRunEditAttachment,
   saveQueuedRunEdit,
   type ThreadRunControls,
@@ -647,6 +650,8 @@ export const Composer = memo(function Composer(props: {
   // The handed-off text stays visible; this keeps it from being sent again or edited into the
   // stored draft, which the opened thread's composer reads.
   const [handingOff, setHandingOff] = useState(false);
+  const [sendInFlight, setSendInFlight] = useState(false);
+  const sendInFlightRef = useRef(false);
   const { followUpBehavior, composerEnterBehavior, rawAudioEnabled, dictationEnabled } =
     useAtomValue(preferencesAtom);
   // The draft's fitted text height, whether it has its own row above the controls (apps/mobile's
@@ -750,9 +755,17 @@ export const Composer = memo(function Composer(props: {
     replaceDraft(readComposerDraft(draftKey).text);
   };
 
-  const latestMenuEdit = useRef<ComposerMenuEdit>(() => {});
+  const latestMenuEdit = useRef<ComposerMenuEdit>(() => false);
   useLayoutEffect(() => {
-    latestMenuEdit.current = (menuTrigger, replacement) => {
+    latestMenuEdit.current = (menuTrigger, replacement, expectedDraftKey) => {
+      if (
+        expectedDraftKey !== undefined &&
+        (draftKey !== expectedDraftKey ||
+          !navigation.isFocused() ||
+          menuTrigger !== trigger ||
+          !sameTrigger(triggerAt(draftRef.current, selection.current), menuTrigger))
+      )
+        return false;
       const result = replaceTextRange(
         draftRef.current,
         menuTrigger.rangeStart,
@@ -760,11 +773,11 @@ export const Composer = memo(function Composer(props: {
         replacement,
       );
       replaceDraft(result.text, result.cursor);
+      return true;
     };
   });
   const [menuEdit] = useState(() => {
-    const edit: ComposerMenuEdit = (menuTrigger, replacement) =>
-      latestMenuEdit.current(menuTrigger, replacement);
+    const edit: ComposerMenuEdit = (...args) => latestMenuEdit.current(...args);
     return edit;
   });
 
@@ -813,7 +826,7 @@ export const Composer = memo(function Composer(props: {
     (config) => config?.environment.capabilities.fileAttachments !== undefined,
   );
 
-  const keptAttachments = queuedEdit?.existingAttachments ?? [];
+  const keptAttachments = queuedEdit === null ? [] : keptQueuedEditAttachments(queuedEdit, draft);
   const maxAudioBytes = picks.config?.environment.capabilities.fileAttachments?.maxUploadBytes;
   const audioModel =
     queuedEdit && !queuedEdit.followsThreadSelection
@@ -991,28 +1004,23 @@ export const Composer = memo(function Composer(props: {
     keptAttachments.length > 0 ||
     (queuedEdit === null && reviewCommentCount > 0);
   const workspaceBlocked = props.workspaceMissing === true && queuedEdit === null;
-  const sendOpen =
-    !workspaceBlocked &&
-    !importsPending &&
-    attachmentBlock === null &&
-    !operateDenied &&
-    !modelUnavailable &&
-    !savingEdit &&
-    !uploading &&
-    !handingOff;
+  const sendBlocked =
+    workspaceBlocked || attachmentBlock !== null || operateDenied || modelUnavailable;
+  const sendOpen = !sendBlocked && !importsPending && canEdit && !sendInFlight;
   const canSend = hasContent && sendOpen && !dictating;
   // Send stops the microphone. Check the draft again once the recording or transcript lands.
   const canSendDictation =
     sendOpen && (recording || (transcribing && !dictation.rawAudio)) && !dictation.sendQueued;
   const controls = props.run?.controls;
   const redirectsApproval = (props.run?.approvals.length ?? 0) > 0;
-  // `/side`, `/clear`, `/usage` and Codex's `/feedback` run here, so they never queue or steer.
+  // Local commands never queue or steer.
   const draftRunsLocally = composerRunsDraftLocally({
     text: draft,
     holdsOnlyText: attachments.length === 0,
     sideChat: props.run !== undefined && props.onSend === undefined && !redirectsApproval,
     usageLimits: local.offersUsageLimits,
     codexFeedback: local.codexFeedback && !redirectsApproval,
+    fork: local.handlesFork,
     freshSession: local.offersFreshSession && !redirectsApproval,
   });
   const presentation = resolveComposerSendPresentation(
@@ -1045,13 +1053,15 @@ export const Composer = memo(function Composer(props: {
   const failureText = (cause: Cause.Cause<unknown>) => Cause.pretty(cause).split("\n")[0] ?? null;
 
   // Attachments upload with their progress in the strip, then leave the draft with the text.
-  const send = async (followUp?: ActiveTurnComposerAction) => {
-    if (!canSend || !attachmentsCurrent()) return;
+  const performSend = async (
+    followUp: ActiveTurnComposerAction | undefined,
+    sending: typeof attachments,
+    typed: string,
+    text: string,
+    records: ReturnType<typeof composerDraftContext>,
+    sendingReviewCommentIds: NonNullable<Parameters<typeof takeReviewComments>[2]>,
+  ) => {
     setError(null);
-    const sending = attachments;
-    const typed = draftRef.current;
-    const text = trimMessageText(typed);
-    const records = composerDraftContext(draftKey, text);
     const approvals = props.run?.approvals ?? [];
     // A redirect's text answers its approval, so a command there is that text.
     const threadCommand =
@@ -1071,6 +1081,29 @@ export const Composer = memo(function Composer(props: {
       setUsageOpenedAt(Date.now());
       return;
     }
+    if (
+      local.handlesFork &&
+      sending.length === 0 &&
+      records.length === 0 &&
+      isForkComposerCommand(text)
+    ) {
+      if (!local.forkLatest) {
+        setError(m(FORK_UNAVAILABLE));
+        return;
+      }
+      await local.forkLatest(() => {
+        if (
+          !navigation.isFocused() ||
+          shownDraftKey.current !== draftKey ||
+          trimMessageText(draftRef.current) !== text ||
+          !attachmentsCurrent()
+        )
+          return false;
+        clearDraft();
+        return true;
+      });
+      return;
+    }
     const sideChat = threadCommand ? parseSideChatCommand(text) : null;
     if (sideChat) {
       if (local.sideChatUnavailableReason !== null) {
@@ -1081,7 +1114,7 @@ export const Composer = memo(function Composer(props: {
         sideChat.prompt === "" &&
         sending.length === 0 &&
         records.length === 0 &&
-        appAtomRegistry.get(pendingReviewCommentsAtom(props.threadRef)).length === 0
+        sendingReviewCommentIds.size === 0
       ) {
         void showAlert("Ask a side question", "Type the question after /side, then send it.");
         return;
@@ -1164,7 +1197,7 @@ export const Composer = memo(function Composer(props: {
       if (failure === undefined) return;
       if (failure === null) {
         release();
-        return;
+        return true;
       }
       setHandingOff(false);
       settle(failure);
@@ -1174,7 +1207,12 @@ export const Composer = memo(function Composer(props: {
     if (readComposerDraft(draftKey).text === typed) clearDraft();
     editor.current?.blur();
     if (sideChat) {
-      const reviewComments = takeReviewComments(props.threadRef, sideChat.prompt);
+      const reviewComments = takeReviewComments(
+        props.threadRef,
+        sideChat.prompt,
+        sendingReviewCommentIds,
+        records.length,
+      );
       const sideRecords = [...records, ...(reviewComments.context?.records ?? [])];
       const started = await startSideChat({
         source: props.threadRef,
@@ -1189,6 +1227,7 @@ export const Composer = memo(function Composer(props: {
         settle(started.message ?? "Could not start a side chat.");
         return;
       }
+      reviewComments.commit();
       settle(null);
       armLiveActivityForThread(started.ref);
       navigation.push("Thread", {
@@ -1214,8 +1253,17 @@ export const Composer = memo(function Composer(props: {
       }
     }
     // Review comments ride on a send to the thread, after its text, like apps/mobile's draft chips.
-    const reviewComments = takeReviewComments(props.threadRef, text);
+    const reviewComments = takeReviewComments(
+      props.threadRef,
+      text,
+      sendingReviewCommentIds,
+      records.length,
+    );
     const mergedRecords = [...records, ...(reviewComments.context?.records ?? [])];
+    if (reviewComments.text.length === 0 && references.length === 0) {
+      settle(null);
+      return;
+    }
     // A redirect belongs to the approval it answers; the armed session waits for the next message.
     const freshContext = freshSession && local.offersFreshSession && approvals.length === 0;
     // A fresh session drops what a compaction would summarize; a picked follow-up mode sends as is.
@@ -1246,6 +1294,7 @@ export const Composer = memo(function Composer(props: {
       reviewComments.restore();
       setSentOverSuggestion(composerKey, null);
     } else {
+      reviewComments.commit();
       if (freshContext) setFreshSessionPending(composerKey, false);
       setKeepFullHistory(composerKey, false);
       armLiveActivityForThread(
@@ -1255,23 +1304,75 @@ export const Composer = memo(function Composer(props: {
     }
     settle(failure);
   };
-
-  const queuedFollowUp = useRef<ActiveTurnComposerAction | undefined>(undefined);
-  const sendDictation = (followUp?: ActiveTurnComposerAction) => {
-    if (canSendDictation && attachmentsCurrent() && dictation.queueSend()) {
-      queuedFollowUp.current = followUp;
+  const send = async (followUp?: ActiveTurnComposerAction) => {
+    if (!canSend || sendInFlightRef.current || !attachmentsCurrent()) return;
+    const sending = attachments;
+    const typed = draftRef.current;
+    const text = trimMessageText(typed);
+    const records = composerDraftContext(draftKey, text);
+    const sendingReviewCommentIds = new Set(
+      appAtomRegistry
+        .get(pendingReviewCommentsAtom(props.threadRef))
+        .map((comment) => comment.record.contextId),
+    );
+    if (
+      text.length === 0 &&
+      sending.length === 0 &&
+      keptAttachments.length === 0 &&
+      (props.run === undefined || queuedEdit !== null || sendingReviewCommentIds.size === 0)
+    ) {
+      return;
+    }
+    sendInFlightRef.current = true;
+    setSendInFlight(true);
+    let handOffSucceeded = false;
+    try {
+      handOffSucceeded =
+        (await performSend(followUp, sending, typed, text, records, sendingReviewCommentIds)) ===
+        true;
+    } finally {
+      if (!handOffSucceeded) {
+        sendInFlightRef.current = false;
+        setSendInFlight(false);
+      }
     }
   };
+
+  const queuedFollowUp = useRef<{
+    readonly draftKey: string;
+    readonly followUp: ActiveTurnComposerAction | undefined;
+  } | null>(null);
+  const sendDictation = (followUp?: ActiveTurnComposerAction) => {
+    if (canSendDictation && attachmentsCurrent() && dictation.queueSend()) {
+      queuedFollowUp.current = { draftKey, followUp };
+    }
+  };
+  // Cancel only the queued send so the transcript can still reach the editable draft.
+  useEffect(() => {
+    if (dictation.sendQueued && sendBlocked) {
+      queuedFollowUp.current = null;
+      globalVoiceSession.cancelPendingSend(composerKey);
+    }
+  }, [dictation.sendQueued, sendBlocked, composerKey]);
   const sendAfterDictation = useEffectEvent(() => {
-    if (!attachmentsCurrent() || !dictation.takeQueuedSend()) return;
-    void send(queuedFollowUp.current);
+    if (!sendOpen || sendInFlightRef.current || !attachmentsCurrent()) return;
+    const queued = queuedFollowUp.current;
+    if (!dictation.takeQueuedSend()) return;
+    queuedFollowUp.current = null;
+    if (queued !== null && queued.draftKey !== draftKey) return;
+    void send(queued?.followUp);
   });
   // Wait until the render includes both the voice result and any late imports.
   useEffect(() => {
-    if (dictation.sendReady && !importsPending && attachments === readDraftAttachments(draftKey)) {
+    if (
+      dictation.sendReady &&
+      sendOpen &&
+      !importsPending &&
+      attachments === readDraftAttachments(draftKey)
+    ) {
       sendAfterDictation();
     }
-  }, [dictation.sendReady, importsPending, attachments, draftKey]);
+  }, [dictation.sendReady, sendOpen, importsPending, attachments, draftKey]);
 
   const resume = async () => {
     if (resuming || props.run === undefined) return;
@@ -1520,7 +1621,7 @@ export const Composer = memo(function Composer(props: {
           presentation={presentation}
           large={usesLargeControls}
           enabled={canSend}
-          busy={dictation.sendQueued}
+          busy={dictation.sendQueued || sendInFlight}
           onSend={(followUp) => void send(followUp)}
         />
       )}
@@ -1799,6 +1900,7 @@ export const Composer = memo(function Composer(props: {
                     void addPastedImages({
                       key: draftKey,
                       environmentId,
+                      existingCount: keptAttachments.length,
                       fileURLs,
                       providerFailed,
                       onFailure: () => globalVoiceSession.cancelPendingSend(composerKey),
