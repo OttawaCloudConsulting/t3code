@@ -139,6 +139,7 @@ import * as ProjectEnrichment from "./project/ProjectEnrichmentService.ts";
 import * as ProjectService from "./project/ProjectService.ts";
 import { makeMcpTestBaseLayer } from "../testkit/McpToolkitSupport.ts";
 import {
+  makeProviderArtifacts,
   sameProvidersIgnoringCheckedAt,
   subscribeOrchestrationV2Shell,
   subscribeOrchestrationV2Thread,
@@ -227,6 +228,43 @@ it("sameProvidersIgnoringCheckedAt ignores volatile check stamps but catches rea
     ),
   );
 });
+
+it.effect("Claude Artifacts RPCs refuse before reading the provider while Labs has them off", () =>
+  Effect.gen(function* () {
+    let on = false;
+    const listed = { artifacts: [], truncated: false };
+    const unused = () => Effect.die("unused");
+    const providerArtifacts = makeProviderArtifacts({
+      getSettings: Effect.sync(() => ({ claudeArtifactsEnabled: on })),
+      getInstance: () =>
+        on
+          ? Effect.succeed({
+              enabled: true,
+              artifacts: {
+                list: Effect.succeed(listed),
+                read: unused,
+                source: unused,
+                edit: unused,
+              },
+            })
+          : Effect.die("getInstance called while Labs is off"),
+    });
+    const list = providerArtifacts(
+      ProviderInstanceId.make("claude"),
+      "list-artifacts",
+      (artifacts) => artifacts.list,
+    );
+
+    assert.equal(
+      (yield* Effect.flip(list)).detail,
+      "Claude Artifacts is off on this machine. Turn it on in Settings → Labs.",
+    );
+
+    on = true;
+    assert.deepEqual(yield* list, listed);
+  }),
+);
+
 const TEST_DEFAULT_ISO = "2026-10-27T00:00:00.000Z";
 const TEST_DEFAULT_DATE = DateTime.makeUnsafe(TEST_DEFAULT_ISO);
 

@@ -122,6 +122,7 @@ import {
   type ServerLifecycleStreamEvent,
   type ServerProvider,
   type ServerSettings as ContractServerSettings,
+  type ServerSettingsError,
   compactProviderModelCapabilities,
   diffServerSettingsWire,
   encodeSparseServerSettings,
@@ -2204,6 +2205,51 @@ export const resolveSearchThreadInput = Effect.fn("ws.orchestrationV2.resolveSea
   },
 );
 
+// Labs is read before the instance, so the provider's helper process never starts while it is off.
+export const makeProviderArtifacts = (deps: {
+  readonly getSettings: Effect.Effect<
+    Pick<ContractServerSettings, "claudeArtifactsEnabled">,
+    ServerSettingsError
+  >;
+  readonly getInstance: (
+    instanceId: ProviderInstanceId,
+  ) => Effect.Effect<Pick<ProviderInstance, "enabled" | "artifacts"> | undefined>;
+}) =>
+  /* Request instrumentation already owns the span; keep this helper in that context. */
+  Effect.fnUntraced(function* <A>(
+    instanceId: ProviderInstanceId,
+    operation: "list-artifacts" | "read-artifact",
+    run: (
+      artifacts: NonNullable<ProviderInstance["artifacts"]>,
+    ) => Effect.Effect<A, ProviderDriverError>,
+  ) {
+    const settings = yield* deps.getSettings.pipe(Effect.orElseSucceed(() => undefined));
+    if (!settings?.claudeArtifactsEnabled) {
+      return yield* new ProviderSetupError({
+        instanceId,
+        operation,
+        detail: "Claude Artifacts is off on this machine. Turn it on in Settings → Labs.",
+      });
+    }
+    const instance = yield* deps.getInstance(instanceId);
+    if (!instance?.enabled || !instance.artifacts) {
+      return yield* new ProviderSetupError({
+        instanceId,
+        operation,
+        detail: !instance
+          ? "Provider instance not found."
+          : instance.enabled
+            ? "This provider has no artifacts."
+            : "This provider is disabled.",
+      });
+    }
+    return yield* run(instance.artifacts).pipe(
+      Effect.mapError(
+        (cause) => new ProviderSetupError({ instanceId, operation, detail: cause.detail, cause }),
+      ),
+    );
+  });
+
 export const refreshGitStatus = (
   vcsStatusBroadcaster: Pick<VcsStatusBroadcaster.VcsStatusBroadcaster["Service"], "refreshStatus">,
   cwd: string,
@@ -3468,32 +3514,9 @@ const layerWsRpc = (
         const workspaceFileSystem = yield* WorkspaceFileSystem.WorkspaceFileSystem;
         const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
         const usageLimitSources = yield* UsageLimitSources.UsageLimitSources;
-        /* Request instrumentation already owns the span; keep this helper in that context. */
-        const providerArtifacts = Effect.fnUntraced(function* <A>(
-          instanceId: ProviderInstanceId,
-          operation: "list-artifacts" | "read-artifact",
-          run: (
-            artifacts: NonNullable<ProviderInstance["artifacts"]>,
-          ) => Effect.Effect<A, ProviderDriverError>,
-        ) {
-          const instance = yield* providerInstances.getInstance(instanceId);
-          if (!instance?.enabled || !instance.artifacts) {
-            return yield* new ProviderSetupError({
-              instanceId,
-              operation,
-              detail: !instance
-                ? "Provider instance not found."
-                : instance.enabled
-                  ? "This provider has no artifacts."
-                  : "This provider is disabled.",
-            });
-          }
-          return yield* run(instance.artifacts).pipe(
-            Effect.mapError(
-              (cause) =>
-                new ProviderSetupError({ instanceId, operation, detail: cause.detail, cause }),
-            ),
-          );
+        const providerArtifacts = makeProviderArtifacts({
+          getSettings: serverSettings.getSettings,
+          getInstance: providerInstances.getInstance,
         });
         const sourceControlDiscovery = yield* SourceControlDiscovery.SourceControlDiscovery;
         const secretCheck = yield* SecretCheck.SecretCheck;

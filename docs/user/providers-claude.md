@@ -62,6 +62,8 @@ When the [Claude in Chrome extension](https://code.claude.com/docs/en/chrome) is
 
 ## Claude Artifacts
 
+First turn on **Settings → Labs → Claude Artifacts** for the machine that runs the thread: while it is off, the panel is hidden and T3 Code offers agents no artifact tools (existing agent sessions pick them up after reconnecting).
+
 On web and desktop, open the right panel in a thread and choose **Claude Artifacts** to browse the pages and documents in your Claude account: your own and those shared with you. It works whichever provider and model the thread uses.
 
 - You need a Claude subscription sign-in (`/login`) on the machine that runs the thread. The entry is unavailable for API keys, Bedrock, and custom endpoints.

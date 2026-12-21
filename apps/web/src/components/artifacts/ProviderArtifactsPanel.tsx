@@ -1,3 +1,4 @@
+import { useAtomValue } from "@effect/atom-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import {
   AuthPreviewOperateScope,
@@ -9,6 +10,7 @@ import {
   type ServerProvider,
 } from "@t3tools/contracts";
 import { providerArtifactDocument } from "@t3tools/shared/providerArtifactDocument";
+import { Link } from "@tanstack/react-router";
 import { msg, T, useGT, useMessages } from "gt-react";
 import {
   ArrowLeftIcon,
@@ -70,15 +72,24 @@ type ArtifactMenuAction =
   | "copy-link"
   | "add-to-chat";
 
-const artifactAccounts = (providers: ReadonlyArray<ServerProvider> | undefined) =>
-  (providers ?? []).filter((p) => p.enabled && p.browsesArtifacts === true);
+const isArtifactAccount = (provider: ServerProvider) =>
+  provider.enabled && provider.browsesArtifacts === true;
+
+/** Labs → Claude Artifacts on this machine. Off until its config loads, and on a server without it. */
+function useClaudeArtifactsEnabled(environmentId: EnvironmentId | null): boolean {
+  return useAtomValue(
+    serverEnvironment.configValueAtom(environmentId),
+    (config) => config?.settings.claudeArtifactsEnabled === true,
+  );
+}
 
 export function useCanBrowseArtifacts(environmentId: EnvironmentId | null): boolean {
+  const enabled = useClaudeArtifactsEnabled(environmentId);
   const canManage = useEnvironmentScope(environmentId, AuthProvidersManageScope);
   const providers = useEnvironmentProvidersIgnoringCheckedAt().get(
     environmentId ?? ("" as EnvironmentId),
   );
-  return canManage && artifactAccounts(providers).length > 0;
+  return enabled && canManage && (providers ?? []).some(isArtifactAccount);
 }
 
 const accountLabel = (account: ServerProvider) => {
@@ -139,15 +150,18 @@ export function ProviderArtifactsPanel(props: {
   const canOperatePreview = useEnvironmentScope(threadRef.environmentId, AuthPreviewOperateScope);
   const previewAvailable = usePreviewAvailable(threadRef.environmentId);
   const canPreview = canOperatePreview && previewAvailable;
-  const accounts = artifactAccounts(
-    useEnvironmentProvidersIgnoringCheckedAt().get(threadRef.environmentId),
-  );
+  const enabled = useClaudeArtifactsEnabled(threadRef.environmentId);
+  const accounts = (
+    useEnvironmentProvidersIgnoringCheckedAt().get(threadRef.environmentId) ?? []
+  ).filter(isArtifactAccount);
   const [chosenInstanceId, setChosenInstanceId] = useState<ProviderInstanceId | null>(null);
   const account =
     accounts.find((entry) => entry.instanceId === chosenInstanceId) ?? accounts[0] ?? null;
+  const selectedEligible =
+    selected !== undefined && accounts.some((entry) => entry.instanceId === selected.instanceId);
 
   const list = useEnvironmentQuery(
-    !selected && account
+    enabled && !selected && account
       ? serverEnvironment.providerArtifacts({
           environmentId: threadRef.environmentId,
           input: { instanceId: account.instanceId },
@@ -155,7 +169,7 @@ export function ProviderArtifactsPanel(props: {
       : null,
   );
   const page = useEnvironmentQuery(
-    selected && !selected.external
+    enabled && selectedEligible && !selected.external
       ? serverEnvironment.providerArtifact({
           environmentId: threadRef.environmentId,
           input: { instanceId: selected.instanceId, artifactId: selected.artifactId },
@@ -163,7 +177,30 @@ export function ProviderArtifactsPanel(props: {
       : null,
   );
 
-  if (!selected && account === null) {
+  if (!enabled) {
+    return (
+      <ArtifactMessage
+        title={gt`Claude Artifacts is off`}
+        description={gt`Turn it on for this machine in Settings → Labs.`}
+      >
+        <Button
+          size="xs"
+          variant="outline"
+          render={
+            <Link
+              to="/settings/labs"
+              search={{ machine: threadRef.environmentId }}
+              hash="claude-artifacts-beta"
+            />
+          }
+        >
+          <T>Open Labs</T>
+        </Button>
+      </ArtifactMessage>
+    );
+  }
+
+  if ((!selected && account === null) || (selected && !selectedEligible)) {
     return (
       <ArtifactMessage
         title={gt`Claude Artifacts are unavailable`}

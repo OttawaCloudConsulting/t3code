@@ -5,6 +5,7 @@ import { McpSchema, Tool, Toolkit } from "effect/ai";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as ProviderInstanceRegistry from "../../../provider/ProviderInstanceRegistry.ts";
 import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
+import * as ServerSettings from "../../../serverSettings.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 
 const shared = {
@@ -16,6 +17,7 @@ const shared = {
     ThreadManagementService.ThreadManagementService,
     ProviderInstanceRegistry.ProviderInstanceRegistry,
     ProviderRegistry.ProviderRegistry,
+    ServerSettings.ServerSettingsService,
   ],
 };
 const PositiveInt = Schema.Int.check(Schema.isGreaterThanOrEqualTo(1));

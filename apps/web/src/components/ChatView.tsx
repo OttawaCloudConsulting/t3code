@@ -2481,6 +2481,7 @@ export default function ChatView(props: ChatViewProps) {
     childSubagentShells,
     reopenedRemoteTaskIds: reopenedRemoteTasks,
   });
+  const artifactsSurfaceOffered = activeThreadRef !== null && settings.claudeArtifactsEnabled;
   const artifactsSurfaceAvailable = useCanBrowseArtifacts(activeThreadRef?.environmentId ?? null);
   const subagentsSurfaceAvailable =
     isServerThread &&
@@ -4950,7 +4951,7 @@ export default function ChatView(props: ChatViewProps) {
           onAddDevice={addDeviceSurfaceStable}
           onAddSubagents={isServerThread ? addSubagentsSurfaceStable : undefined}
           onAddSideChat={sideChatsOffered ? openSideChatStable : undefined}
-          onAddArtifacts={addArtifactsSurfaceStable}
+          onAddArtifacts={artifactsSurfaceOffered ? addArtifactsSurfaceStable : undefined}
           browserAvailable={canOperatePreview && browserAvailable}
           terminalAvailable={activeProject !== null && canOperateTerminal}
           diffAvailable={diffAvailable}

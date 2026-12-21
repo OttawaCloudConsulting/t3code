@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect";
 
 import * as ProviderInstanceRegistry from "../../../provider/ProviderInstanceRegistry.ts";
 import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
+import * as ServerSettings from "../../../serverSettings.ts";
 import * as McpClientInput from "../../McpClientInput.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
@@ -20,6 +21,8 @@ import { ClaudeArtifactToolkit } from "./tools.ts";
 const refused = (message: string) =>
   new OrchestratorMcpFailure({ code: "capability_denied", message });
 
+const LABS_OFF =
+  "Claude Artifacts is off on this machine. The user can turn it on in its Settings → Labs.";
 const PASTED_LINK = /^https:\/\/claude\.ai\/artifacts?\/[A-Za-z0-9_-]+$/;
 const NOT_ATTACHED =
   "Only an artifact the user attached to this thread can be reached. Ask them to add it from the Claude Artifacts panel with Add to chat.";
@@ -79,10 +82,14 @@ export function editQuestion(
 const editState = (...parts: ReadonlyArray<unknown>) => JSON.stringify(parts);
 
 const userAttached = (caller: McpToolAccess.LocalThreadCaller) =>
-  caller.threads.getThreadRecords(caller.caller.id, ["messages"], { messageRoles: ["user"] }).pipe(
-    Effect.mapError(unavailable),
-    Effect.map(({ messages }) => attachedByUser(messages)),
-  );
+  caller.scope.claudeArtifacts === true
+    ? caller.threads
+        .getThreadRecords(caller.caller.id, ["messages"], { messageRoles: ["user"] })
+        .pipe(
+          Effect.mapError(unavailable),
+          Effect.map(({ messages }) => attachedByUser(messages)),
+        )
+    : Effect.fail(refused(LABS_OFF));
 
 const artifactsOf = Effect.fn("ClaudeArtifactTools.artifactsOf")(function* (
   caller: McpToolAccess.LocalThreadCaller,
@@ -199,10 +206,15 @@ export const layer = McpToolAccess.toLayer(ClaudeArtifactToolkit, {
               : "Not edited: the user did not approve this edit.",
           );
         }
-        // Approval can wait minutes: recheck thread liveness and plan mode before publishing.
+        // Approval can wait minutes: recheck thread liveness, plan mode, and Labs before publishing.
         if ((yield* check).limits.interactionMode === "plan") {
           return yield* refused("Not edited: this thread is in plan mode, which changes nothing.");
         }
+        const labsOn = yield* (yield* ServerSettings.ServerSettingsService).getSettings.pipe(
+          Effect.map((settings) => settings.claudeArtifactsEnabled),
+          Effect.orElseSucceed(() => false),
+        );
+        if (!labsOn) return yield* refused(LABS_OFF);
       }
       return yield* spoken(artifacts.edit(input));
     }),
