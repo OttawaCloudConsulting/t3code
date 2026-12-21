@@ -2,6 +2,7 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import {
   AuthPreviewOperateScope,
   AuthProvidersManageScope,
+  type ContextMenuItem,
   type EnvironmentId,
   type ProviderInstanceId,
   type ScopedThreadRef,
@@ -16,7 +17,7 @@ import {
   MessageSquarePlusIcon,
   UsersIcon,
 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 
 import { openUrlInPreview } from "~/browser/openFileInPreview";
 import { usePreviewAvailable } from "~/browser/previewRuntime";
@@ -44,6 +45,9 @@ import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { Spinner } from "~/components/ui/spinner";
 import { stackedThreadToast, toastManager } from "~/components/ui/toast";
 import { useComposerHandleContext } from "~/composerHandleContext";
+import { contextMenuSourceOf, openContextMenuFromKeyboard } from "~/contextMenuSource";
+import { writeTextToClipboard } from "~/hooks/useCopyToClipboard";
+import { readLocalApi } from "~/localApi";
 import { type ArtifactSelection, useRightPanelStore } from "~/rightPanelStore";
 import { useEnvironmentProvidersIgnoringCheckedAt } from "~/state/environments";
 import { previewEnvironment } from "~/state/preview";
@@ -58,6 +62,13 @@ const OUTSIDE_REASONS = {
   files: msg("This artifact loads files that only claude.ai serves."),
   size: msg("This artifact is too large to show here."),
 } as const;
+
+type ArtifactMenuAction =
+  | "open"
+  | "open-in-preview"
+  | "open-external"
+  | "copy-link"
+  | "add-to-chat";
 
 const artifactAccounts = (providers: ReadonlyArray<ServerProvider> | undefined) =>
   (providers ?? []).filter((p) => p.enabled && p.browsesArtifacts === true);
@@ -170,13 +181,88 @@ export function ProviderArtifactsPanel(props: {
     });
   };
 
+  const openInT3Browser = (url: string) => void openUrlInPreview({ threadRef, url, openPreview });
+
+  const openExternally = (url: string) =>
+    void openInSystemBrowser(url).catch((cause: unknown) => {
+      toastManager.add(
+        stackedThreadToast({
+          type: "error",
+          title: gt`Unable to open in browser`,
+          description: thrownErrorMessage(cause, messages) ?? gt`An error occurred.`,
+        }),
+      );
+    });
+
+  const copyLink = (url: string) =>
+    void writeTextToClipboard(url, {
+      target: "link",
+      unavailableMessage: msg("Clipboard API is unavailable while copying link."),
+      failureMessage: msg("Failed to copy link to the clipboard."),
+    }).catch((cause: unknown) => {
+      toastManager.add(
+        stackedThreadToast({
+          type: "error",
+          title: gt`Could not copy the link`,
+          description: thrownErrorMessage(cause, messages) ?? gt`An error occurred.`,
+        }),
+      );
+    });
+
+  const showArtifactMenu = async (
+    event: ReactMouseEvent,
+    artifact: ArtifactSelection,
+    options: { canOpen: boolean },
+  ) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const api = readLocalApi();
+    if (!api) return;
+    const items: ContextMenuItem<ArtifactMenuAction>[] = [
+      ...(options.canOpen
+        ? [{ id: "open" as const, label: gt({ context: "verb, opens a file" })`Open` }]
+        : []),
+      ...(canPreview ? [{ id: "open-in-preview" as const, label: gt`Open in T3 browser` }] : []),
+      { id: "open-external", label: gt`Open in system browser` },
+      { id: "copy-link", label: gt`Copy link` },
+      { id: "add-to-chat", label: gt`Add to chat` },
+    ];
+    let action: ArtifactMenuAction | null = null;
+    try {
+      action = await api.contextMenu.show(
+        items,
+        { x: event.clientX, y: event.clientY },
+        contextMenuSourceOf(event),
+      );
+    } catch {
+      return;
+    }
+    switch (action) {
+      case "open":
+        useRightPanelStore.getState().openArtifact(threadRef, artifact);
+        break;
+      case "open-in-preview":
+        openInT3Browser(artifact.url);
+        break;
+      case "open-external":
+        openExternally(artifact.url);
+        break;
+      case "copy-link":
+        copyLink(artifact.url);
+        break;
+      case "add-to-chat":
+        addToChat(artifact);
+        break;
+    }
+  };
+
   const openButtons = (url: string, compact = false) => (
     <>
       {canPreview ? (
         <ActionButton
           label={gt`Open in T3 browser`}
           compact={compact}
-          onClick={() => void openUrlInPreview({ threadRef, url, openPreview })}
+          onClick={() => openInT3Browser(url)}
         >
           <Globe2Icon aria-hidden />
         </ActionButton>
@@ -184,17 +270,7 @@ export function ProviderArtifactsPanel(props: {
       <ActionButton
         label={gt`Open in system browser`}
         compact={compact}
-        onClick={() =>
-          void openInSystemBrowser(url).catch((cause: unknown) => {
-            toastManager.add(
-              stackedThreadToast({
-                type: "error",
-                title: gt`Unable to open in browser`,
-                description: thrownErrorMessage(cause, messages) ?? gt`An error occurred.`,
-              }),
-            );
-          })
-        }
+        onClick={() => openExternally(url)}
       >
         <ExternalLinkIcon aria-hidden />
       </ActionButton>
@@ -289,10 +365,14 @@ export function ProviderArtifactsPanel(props: {
               <li
                 key={artifact.id}
                 className="group/artifact flex list-none items-center gap-1 rounded-md hover:bg-accent/50 focus-within:bg-accent/50"
+                onContextMenu={(event) =>
+                  void showArtifactMenu(event, selection, { canOpen: true })
+                }
               >
                 <button
                   type="button"
                   onClick={() => useRightPanelStore.getState().openArtifact(threadRef, selection)}
+                  onKeyDown={openContextMenuFromKeyboard}
                   className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-left outline-none"
                 >
                   <span className="min-w-0 flex-1">
@@ -347,7 +427,14 @@ export function ProviderArtifactsPanel(props: {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-9 shrink-0 items-center gap-1 border-b border-border/70 px-2">
+      <div
+        className="flex h-9 shrink-0 items-center gap-1 border-b border-border/70 px-2"
+        onContextMenu={
+          selected
+            ? (event) => void showArtifactMenu(event, selected, { canOpen: false })
+            : undefined
+        }
+      >
         {selected ? (
           <>
             <Button
