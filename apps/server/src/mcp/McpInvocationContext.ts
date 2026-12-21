@@ -9,6 +9,7 @@ import {
   type ProviderInteractionMode,
   type OrchestrationV2LinkedSender,
   type RuntimeMode,
+  type ServerProvider,
   type ThreadId,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
@@ -286,6 +287,20 @@ export const hiddenUnlessWorkflowEvents = (): boolean => {
   const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
   return scope !== undefined && scope.thread === undefined && scope.workflows === true;
 };
+
+// The Claude accounts T3's artifact tools reach from a thread; undefined where Claude's own serve it.
+export function claudeArtifactAccounts(
+  providers: ReadonlyArray<
+    Pick<ServerProvider, "instanceId" | "enabled" | "browsesArtifacts" | "nativeArtifactTools">
+  >,
+  threadInstanceId: ProviderInstanceId | undefined,
+) {
+  const browsing = providers.filter((p) => p.enabled && p.browsesArtifacts === true);
+  const own = browsing.find((p) => p.instanceId === threadInstanceId);
+  if (own?.nativeArtifactTools === true) return undefined;
+  const ids = browsing.map((p) => p.instanceId);
+  return { ids, preferred: own?.instanceId ?? (ids.length === 1 ? ids[0] : undefined) };
+}
 
 // Discovery only; the artifact tool handlers enforce these checks again.
 export const hiddenWithoutClaudeArtifacts = (): boolean => {

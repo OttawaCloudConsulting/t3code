@@ -6,6 +6,7 @@ import {
   claudeArtifactFileCount,
   claudeArtifactsQueryOptions,
   claudeLoginBrowsesArtifacts,
+  claudeNativeArtifactTools,
   parseClaudeArtifactAsset,
   parseClaudeArtifactDocument,
   parseClaudeArtifactFileContents,
@@ -47,16 +48,37 @@ describe("claudeLoginBrowsesArtifacts", () => {
   });
 });
 
+describe("claudeNativeArtifactTools", () => {
+  const t3 = { CLAUDE_CODE_ENTRYPOINT: "t3-code" };
+  const sdk = { CLAUDE_CODE_ENTRYPOINT: "sdk-ts" };
+  const on = { CLAUDE_CODE_ARTIFACT: "1" };
+  const off = { CLAUDE_CODE_ARTIFACT: "0" };
+  it.each([
+    ["unset under t3-code", t3, {}, true],
+    ["=0", { ...t3, ...off }, {}, false],
+    ["=1 under sdk-ts", { ...sdk, ...on }, {}, true],
+    ["unset under sdk-ts", sdk, {}, false],
+    ["settings =1 over process =0", { ...t3, ...off }, { env: on }, true],
+    ["settings =0 over process =1", { ...t3, ...on }, { env: { CLAUDE_CODE_ARTIFACT: 0 } }, false],
+    ["enableArtifact: false over =1", { ...t3, ...on }, { enableArtifact: false }, false],
+    ["DISABLE_ARTIFACT=1 over =1", { ...t3, ...on, CLAUDE_CODE_DISABLE_ARTIFACT: "1" }, {}, false],
+    ["DISABLE_ARTIFACT=0", { ...t3, CLAUDE_CODE_DISABLE_ARTIFACT: "0" }, {}, true],
+  ] as const)("%s", (_, environment, settings, enabled) => {
+    expect(claudeNativeArtifactTools(environment, { env: {}, ...settings })).toBe(enabled);
+  });
+});
+
 describe("claudeArtifactsQueryOptions", () => {
   it("keeps Claude Code's artifacts server on when the environment turns artifact tools off", () => {
     const options = claudeArtifactsQueryOptions({
       executablePath: "claude",
       abortController: new AbortController(),
-      environment: { CLAUDE_CODE_ARTIFACT: "0" },
+      environment: { CLAUDE_CODE_ARTIFACT: "0", CLAUDE_CODE_DISABLE_ARTIFACT: "1" },
       cwd: undefined,
       spawnVia: undefined,
     });
     expect(options.env?.CLAUDE_CODE_ARTIFACT).toBe("1");
+    expect(options.env?.CLAUDE_CODE_DISABLE_ARTIFACT).toBe("0");
     expect(options.strictMcpConfig).toBeUndefined();
     expect(options.settingSources).toEqual([]);
   });

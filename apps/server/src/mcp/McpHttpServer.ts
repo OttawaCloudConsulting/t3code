@@ -357,12 +357,11 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
     thread: McpInvocationContext.McpThreadCaller,
   ) {
     if (Option.isNone(providerSnapshots) || Option.isNone(projections)) return false;
-    const browsing = (yield* providerSnapshots.value.getProviders).filter(
-      (p) => p.enabled && p.browsesArtifacts === true,
+    const accounts = McpInvocationContext.claudeArtifactAccounts(
+      yield* providerSnapshots.value.getProviders,
+      thread.providerInstanceId,
     );
-    if (browsing.length === 0 || browsing.some((p) => p.instanceId === thread.providerInstanceId)) {
-      return false;
-    }
+    if (!accounts?.ids.length) return false;
     const shell = yield* projections.value
       .getThreadShell(thread.threadId)
       .pipe(Effect.orElseSucceed(() => null));

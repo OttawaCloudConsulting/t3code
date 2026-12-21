@@ -799,22 +799,27 @@ const SettingsEnv = Schema.Struct({
   // Unquoted JSON values must not fail the decode and drop ANTHROPIC_BASE_URL with them.
   CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY: Schema.optional(Schema.Unknown),
   CLAUDE_CODE_GATEWAY_MODEL_DISCOVERY_TIMEOUT_MS: Schema.optional(Schema.Unknown),
+  CLAUDE_CODE_ARTIFACT: Schema.optional(Schema.Unknown),
+  CLAUDE_CODE_DISABLE_ARTIFACT: Schema.optional(Schema.Unknown),
 });
-const decodeSettingsEnv = Schema.decodeUnknownEffect(
-  fromLenientJson(Schema.Struct({ env: Schema.optional(SettingsEnv) })),
-);
+const ReadSettings = Schema.Struct({
+  env: Schema.optional(SettingsEnv),
+  enableArtifact: Schema.optional(Schema.Unknown),
+});
+const decodeSettingsEnv = Schema.decodeUnknownEffect(fromLenientJson(ReadSettings));
 
-/** The `env` values T3 Code reads from Claude's user and managed settings; later files win. */
-export const readClaudeSettingsEnv = Effect.fn("readClaudeSettingsEnv")(function* (
+/** The values T3 Code reads from Claude's user and managed settings; later files win. */
+export const readClaudeSettings = Effect.fn("readClaudeSettings")(function* (
   config: Pick<ClaudeSettings, "homePath">,
   cwd: string | undefined,
   environment: NodeJS.ProcessEnv,
-): Effect.fn.Return<typeof SettingsEnv.Type, never, FileSystem.FileSystem | Path.Path> {
+) {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const platform = yield* HostProcess.Platform;
   const configDirPath = yield* resolveClaudeConfigDirPath(config, environment, cwd);
   const settingsEnv: typeof SettingsEnv.Type = {};
+  let enableArtifact: unknown;
   for (const settingsPath of claudeSettingsPaths(
     path,
     configDirPath,
@@ -828,9 +833,13 @@ export const readClaudeSettingsEnv = Effect.fn("readClaudeSettingsEnv")(function
     if (contents === undefined) continue;
     const parsed = yield* decodeSettingsEnv(contents).pipe(Effect.orElseSucceed(() => undefined));
     Object.assign(settingsEnv, parsed?.env);
+    enableArtifact = parsed?.enableArtifact ?? enableArtifact;
   }
-  return settingsEnv;
+  return { env: settingsEnv, enableArtifact };
 });
+
+export const readClaudeSettingsEnv = (...input: Parameters<typeof readClaudeSettings>) =>
+  readClaudeSettings(...input).pipe(Effect.map((settings) => settings.env));
 
 const decodeSettingsRecord = Schema.decodeUnknownEffect(
   fromLenientJson(Schema.Record(Schema.String, Schema.Unknown)),

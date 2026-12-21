@@ -57,6 +57,25 @@ export function claudeLoginBrowsesArtifacts(auth: ServerProvider["auth"]): boole
   );
 }
 
+const DEFAULT_OFF_ENTRYPOINTS = ["sdk-ts", "sdk-py", "sdk-cli", "claude-code-github-action", "mcp"];
+const envFlag = (v: unknown) => {
+  const s = String(v ?? "").trim();
+  return /^(1|true|yes|on)$/i.test(s) ? true : /^(0|false|no|off)$/i.test(s) ? false : undefined;
+};
+
+// Claude Code's rule: settings `env` beats the process env; unset is off only for SDK entrypoints.
+export function claudeNativeArtifactTools(
+  environment: NodeJS.ProcessEnv,
+  settings: { readonly env: Readonly<Record<string, unknown>>; readonly enableArtifact?: unknown },
+): boolean {
+  const env: Readonly<Record<string, unknown>> = { ...environment, ...settings.env };
+  if (envFlag(env.CLAUDE_CODE_DISABLE_ARTIFACT) || settings.enableArtifact === false) return false;
+  return (
+    envFlag(env.CLAUDE_CODE_ARTIFACT) ??
+    !DEFAULT_OFF_ENTRYPOINTS.includes(String(env.CLAUDE_CODE_ENTRYPOINT))
+  );
+}
+
 const ARTIFACTS_SERVER = "claude-artifacts";
 // Claude Code reports a login without artifacts using this missing-server error.
 const ARTIFACTS_SERVER_MISSING = `MCP server not connected: ${ARTIFACTS_SERVER}`;
@@ -305,7 +324,11 @@ export const claudeArtifactsQueryOptions = (
 ) => ({
   ...buildClaudeCapabilitiesProbeQueryOptions({
     ...input,
-    environment: { ...input.environment, CLAUDE_CODE_ARTIFACT: "1" },
+    environment: {
+      ...input.environment,
+      CLAUDE_CODE_ARTIFACT: "1",
+      CLAUDE_CODE_DISABLE_ARTIFACT: "0",
+    },
     managedMcpConfig: true,
   }),
   // Drop user/project settings so their hooks, plugins, and MCP servers never run here.

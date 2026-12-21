@@ -105,3 +105,22 @@ it("acts at an administrator's ceiling for a client approved above it", () => {
     ).runtimeModeCeiling,
   ).toBe("auto");
 });
+
+it("offers T3's artifact tools wherever the thread lacks Claude's own", () => {
+  const claude = ProviderInstanceId.make("claude");
+  const work = ProviderInstanceId.make("work");
+  const codex = ProviderInstanceId.make("codex");
+  const accounts = McpInvocationContext.claudeArtifactAccounts;
+  const one = { instanceId: claude, enabled: true, browsesArtifacts: true };
+  const two = (native: boolean) => [
+    { ...one, nativeArtifactTools: native },
+    { ...one, instanceId: work, nativeArtifactTools: true },
+    { instanceId: codex, enabled: true },
+  ];
+  expect(accounts(two(true), claude)).toBeUndefined();
+  expect(accounts(two(false), claude)).toEqual({ ids: [claude, work], preferred: claude });
+  expect(accounts(two(false), codex)).toEqual({ ids: [claude, work], preferred: undefined });
+  expect(accounts(two(true), codex)).toEqual({ ids: [claude, work], preferred: undefined });
+  expect(accounts([one], codex)).toEqual({ ids: [claude], preferred: claude });
+  expect(accounts([{ ...one, enabled: false }], codex)).toEqual({ ids: [], preferred: undefined });
+});

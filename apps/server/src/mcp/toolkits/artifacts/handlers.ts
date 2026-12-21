@@ -12,6 +12,7 @@ import * as Effect from "effect/Effect";
 import * as ProviderInstanceRegistry from "../../../provider/ProviderInstanceRegistry.ts";
 import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
 import * as McpClientInput from "../../McpClientInput.ts";
+import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import { unavailable } from "../../threadAccess.ts";
 import { ClaudeArtifactToolkit } from "./tools.ts";
@@ -87,18 +88,19 @@ const artifactsOf = Effect.fn("ClaudeArtifactTools.artifactsOf")(function* (
   caller: McpToolAccess.LocalThreadCaller,
   asked: string | undefined,
 ) {
-  const browsing = (yield* (yield* ProviderRegistry.ProviderRegistry).getProviders)
-    .filter((p) => p.enabled && p.browsesArtifacts === true)
-    .map((p) => p.instanceId);
-  if (browsing.includes(caller.scope.thread?.providerInstanceId ?? ProviderInstanceId.make("-"))) {
+  const accounts = McpInvocationContext.claudeArtifactAccounts(
+    yield* (yield* ProviderRegistry.ProviderRegistry).getProviders,
+    caller.scope.thread?.providerInstanceId,
+  );
+  if (accounts === undefined) {
     return yield* refused("This thread's provider has Claude's own artifact tools. Use those.");
   }
-  const instanceId = asked ?? (browsing.length === 1 ? browsing[0] : undefined);
-  if (instanceId === undefined || !browsing.some((id) => id === instanceId)) {
+  const instanceId = asked ?? accounts.preferred;
+  if (instanceId === undefined || !accounts.ids.some((id) => id === instanceId)) {
     return yield* refused(
-      browsing.length === 0
+      accounts.ids.length === 0
         ? "No signed-in provider here has artifacts. The user signs in to Claude with a Claude subscription in T3 Code's settings."
-        : `Pass \`instanceId\`, one of: ${browsing.join(", ")}.`,
+        : `Pass \`instanceId\`, one of: ${accounts.ids.join(", ")}.`,
     );
   }
   const instance = yield* (yield* ProviderInstanceRegistry.ProviderInstanceRegistry).getInstance(
