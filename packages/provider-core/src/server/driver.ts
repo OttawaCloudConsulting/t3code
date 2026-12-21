@@ -84,6 +84,7 @@ export interface ProviderInstance {
     ) => Effect.Effect<ProviderReadArtifactResult, ProviderDriverError>;
     readonly source: (input: {
       readonly artifact: string;
+      readonly path?: string | undefined;
       readonly offset?: number | undefined;
       readonly limit?: number | undefined;
     }) => Effect.Effect<{ readonly refused: boolean; readonly text: string }, ProviderDriverError>;

@@ -137,6 +137,7 @@ export const layer = McpToolAccess.toLayer(ClaudeArtifactToolkit, {
       return yield* spoken(
         artifacts.source({
           artifact: record?.artifactId ?? input.artifact,
+          path: input.path,
           offset: input.offset,
           limit: input.limit,
         }),
