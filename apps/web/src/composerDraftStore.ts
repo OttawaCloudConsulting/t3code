@@ -39,6 +39,7 @@ import {
   ThreadGroup,
   sameThreadGroup,
   EnvironmentContextRecord,
+  ArtifactContextRecord,
   type ServerProvider,
   type ScopedProjectRef,
   type ScopedThreadRef,
@@ -128,6 +129,7 @@ const isProviderDriverKind = Schema.is(ProviderDriverKind);
 const isReviewCommentContext = Schema.is(ReviewCommentContextSchema);
 const isThreadContextRecord = Schema.is(ThreadContextRecord);
 const isEnvironmentContextRecord = Schema.is(EnvironmentContextRecord);
+const isArtifactContextRecord = Schema.is(ArtifactContextRecord);
 const isSnapShotSource = Schema.is(SnapShotSource);
 const isPreviewAnnotationPayload = Schema.is(PreviewAnnotationPayloadSchema);
 const isResponseContextRecord = Schema.is(ResponseContextRecord);
@@ -418,6 +420,7 @@ const PersistedComposerThreadDraftState = Schema.Struct({
   reviewComments: Schema.optionalKey(Schema.Array(ReviewCommentContextSchema)),
   threadContexts: Schema.optionalKey(Schema.Array(ThreadContextRecord)),
   environmentContexts: Schema.optionalKey(Schema.Array(EnvironmentContextRecord)),
+  artifactContexts: Schema.optionalKey(Schema.Array(ArtifactContextRecord)),
   replyTo: Schema.optionalKey(ResponseContextRecord),
   modelSelectionByProvider: Schema.optionalKey(Schema.Record(ProviderInstanceId, ModelSelection)),
   activeProvider: Schema.optionalKey(Schema.NullOr(ProviderInstanceId)),
@@ -550,6 +553,7 @@ export interface ComposerThreadDraftState {
   reviewComments: ReviewCommentContext[];
   threadContexts: ThreadContextRecord[];
   environmentContexts: EnvironmentContextRecord[];
+  artifactContexts: ArtifactContextRecord[];
   /** The response this message replies to. It becomes a context record when the message is sent. */
   replyTo: ResponseContextRecord | null;
   modelSelectionByProvider: Partial<Record<ProviderInstanceId, ModelSelection>>;
@@ -574,6 +578,7 @@ export function composerDraftHasNonPromptContent(
     draft.reviewComments.length > 0 ||
     draft.threadContexts.length > 0 ||
     draft.environmentContexts.length > 0 ||
+    draft.artifactContexts.length > 0 ||
     draft.replyTo !== null
   );
 }
@@ -866,6 +871,11 @@ interface ComposerDraftStoreState {
     threadRef: ComposerThreadTarget,
     records: ReadonlyArray<EnvironmentContextRecord>,
   ) => void;
+  setArtifactContexts: (
+    threadRef: ComposerThreadTarget,
+    records: ReadonlyArray<ArtifactContextRecord>,
+    options?: ComposerContextAddOptions & { merge?: boolean },
+  ) => void;
   clearPersistedAttachments: (threadRef: ComposerThreadTarget) => void;
   /** Resolves false when the write was deferred, so storage could not confirm the records yet. */
   syncPersistedAttachments: (
@@ -986,6 +996,7 @@ const EMPTY_PREVIEW_ANNOTATIONS: PreviewAnnotationPayload[] = [];
 const EMPTY_REVIEW_COMMENTS: ReviewCommentContext[] = [];
 const EMPTY_THREAD_CONTEXTS: ThreadContextRecord[] = [];
 const EMPTY_ENVIRONMENT_CONTEXTS: EnvironmentContextRecord[] = [];
+const EMPTY_ARTIFACT_CONTEXTS: ArtifactContextRecord[] = [];
 Object.freeze(EMPTY_IMAGES);
 Object.freeze(EMPTY_FILES);
 Object.freeze(EMPTY_IDS);
@@ -994,6 +1005,7 @@ Object.freeze(EMPTY_PREVIEW_ANNOTATIONS);
 Object.freeze(EMPTY_REVIEW_COMMENTS);
 Object.freeze(EMPTY_THREAD_CONTEXTS);
 Object.freeze(EMPTY_ENVIRONMENT_CONTEXTS);
+Object.freeze(EMPTY_ARTIFACT_CONTEXTS);
 const EMPTY_MODEL_SELECTION_BY_PROVIDER: Partial<Record<ProviderDriverKind, ModelSelection>> =
   Object.freeze({});
 const EMPTY_COMPOSER_DRAFT_MODEL_STATE = Object.freeze<ComposerDraftModelState>({
@@ -1013,6 +1025,7 @@ const EMPTY_THREAD_DRAFT = Object.freeze<ComposerThreadDraftState>({
   reviewComments: EMPTY_REVIEW_COMMENTS,
   threadContexts: EMPTY_THREAD_CONTEXTS,
   environmentContexts: EMPTY_ENVIRONMENT_CONTEXTS,
+  artifactContexts: EMPTY_ARTIFACT_CONTEXTS,
   replyTo: null,
   modelSelectionByProvider: EMPTY_MODEL_SELECTION_BY_PROVIDER,
   activeProvider: null,
@@ -1032,6 +1045,7 @@ function createEmptyThreadDraft(): ComposerThreadDraftState {
     reviewComments: EMPTY_REVIEW_COMMENTS,
     threadContexts: EMPTY_THREAD_CONTEXTS,
     environmentContexts: EMPTY_ENVIRONMENT_CONTEXTS,
+    artifactContexts: EMPTY_ARTIFACT_CONTEXTS,
     replyTo: null,
     modelSelectionByProvider: EMPTY_MODEL_SELECTION_BY_PROVIDER,
     activeProvider: null,
@@ -1146,6 +1160,7 @@ function shouldRemoveDraft(draft: ComposerThreadDraftState): boolean {
     draft.reviewComments.length === 0 &&
     draft.threadContexts.length === 0 &&
     draft.environmentContexts.length === 0 &&
+    draft.artifactContexts.length === 0 &&
     draft.replyTo === null &&
     Object.keys(draft.modelSelectionByProvider).length === 0 &&
     draft.activeProvider === null &&
@@ -2312,6 +2327,9 @@ function normalizePersistedDraftsByThreadId(
     const environmentContexts = Array.isArray(draftCandidate.environmentContexts)
       ? draftCandidate.environmentContexts.filter(isEnvironmentContextRecord)
       : [];
+    const artifactContexts = Array.isArray(draftCandidate.artifactContexts)
+      ? draftCandidate.artifactContexts.filter(isArtifactContextRecord)
+      : [];
     const previewAnnotations = Array.isArray(draftCandidate.previewAnnotations)
       ? draftCandidate.previewAnnotations.filter(isPreviewAnnotationPayload)
       : [];
@@ -2430,6 +2448,7 @@ function normalizePersistedDraftsByThreadId(
       reviewComments.length === 0 &&
       threadContexts.length === 0 &&
       environmentContexts.length === 0 &&
+      artifactContexts.length === 0 &&
       replyTo === null &&
       !hasModelData &&
       !runtimeMode &&
@@ -2458,6 +2477,7 @@ function normalizePersistedDraftsByThreadId(
       ...(reviewComments.length > 0 ? { reviewComments } : {}),
       ...(threadContexts.length > 0 ? { threadContexts } : {}),
       ...(environmentContexts.length > 0 ? { environmentContexts } : {}),
+      ...(artifactContexts.length > 0 ? { artifactContexts } : {}),
       ...(replyTo ? { replyTo: replyTo as DeepMutable<ResponseContextRecord> } : {}),
       ...(hasModelData
         ? {
@@ -2484,6 +2504,7 @@ function persistedComposerDraftHasUserContent(draft: PersistedComposerThreadDraf
     (draft.reviewComments?.length ?? 0) > 0 ||
     (draft.threadContexts?.length ?? 0) > 0 ||
     (draft.environmentContexts?.length ?? 0) > 0 ||
+    (draft.artifactContexts?.length ?? 0) > 0 ||
     draft.replyTo !== undefined
   );
 }
@@ -2598,6 +2619,7 @@ export function partializeComposerDraftStoreState(
       draft.reviewComments.length === 0 &&
       draft.threadContexts.length === 0 &&
       draft.environmentContexts.length === 0 &&
+      draft.artifactContexts.length === 0 &&
       draft.replyTo === null &&
       !hasModelData &&
       draft.runtimeMode === null &&
@@ -2656,6 +2678,9 @@ export function partializeComposerDraftStoreState(
         : {}),
       ...(draft.environmentContexts.length > 0
         ? { environmentContexts: draft.environmentContexts.map((record) => ({ ...record })) }
+        : {}),
+      ...(draft.artifactContexts.length > 0
+        ? { artifactContexts: draft.artifactContexts.map((record) => ({ ...record })) }
         : {}),
       ...(draft.replyTo
         ? { replyTo: { ...draft.replyTo } as DeepMutable<ResponseContextRecord> }
@@ -2958,6 +2983,7 @@ function toHydratedThreadDraft(
       ...(persistedDraft.previewAnnotations ?? []).map(previewAnnotationContextReference),
       ...(persistedDraft.threadContexts ?? []).map(threadContextReference),
       ...(persistedDraft.environmentContexts ?? []).map(environmentContextReference),
+      ...(persistedDraft.artifactContexts ?? []),
       ...files.map(fileContextReference),
     ]),
     images,
@@ -2976,6 +3002,7 @@ function toHydratedThreadDraft(
     reviewComments: persistedDraft.reviewComments?.map((comment) => ({ ...comment })) ?? [],
     threadContexts: persistedDraft.threadContexts?.map((record) => ({ ...record })) ?? [],
     environmentContexts: persistedDraft.environmentContexts?.map((record) => ({ ...record })) ?? [],
+    artifactContexts: persistedDraft.artifactContexts?.map((record) => ({ ...record })) ?? [],
     replyTo: persistedDraft.replyTo ?? null,
     modelSelectionByProvider,
     activeProvider,
@@ -4683,6 +4710,53 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
             return { draftsByThreadKey: nextDraftsByThreadKey };
           });
         },
+        setArtifactContexts: (threadRef, records, options) => {
+          const threadKey = resolveComposerDraftKey(get(), threadRef);
+          if (!threadKey) return;
+          const valid = records.filter(isArtifactContextRecord).map((r) => ({ ...r }));
+          const existingIds = options?.merge
+            ? new Set(get().draftsByThreadKey[threadKey]?.artifactContexts.map((r) => r.contextId))
+            : null;
+          const incoming = existingIds
+            ? valid.filter(
+                (r) => !existingIds.has(r.contextId) && (existingIds.add(r.contextId), true),
+              )
+            : valid;
+          if (options?.merge && incoming.length === 0) return;
+          const placed =
+            options?.merge &&
+            options.appendReference !== false &&
+            options.insertAtCaret !== false &&
+            (contextInsertionHandlers.get(threadKey)?.(incoming) ?? false);
+          set((state) => {
+            const existing = state.draftsByThreadKey[threadKey] ?? createEmptyThreadDraft();
+            let prompt = existing.prompt;
+            let artifactContexts: ArtifactContextRecord[];
+            if (options?.merge) {
+              const known = new Set(existing.artifactContexts.map((r) => r.contextId));
+              const accepted = incoming.filter((r) => !known.has(r.contextId));
+              if (accepted.length === 0) return state;
+              artifactContexts = [...existing.artifactContexts, ...accepted];
+              if (!placed && options.appendReference !== false) {
+                prompt = ensureInlineContextReferences(prompt, accepted);
+              }
+            } else {
+              const retained = new Set(incoming.map((r) => r.contextId));
+              for (const prev of existing.artifactContexts) {
+                if (!retained.has(prev.contextId)) {
+                  prompt = removeInlineContextReference(prompt, prev.contextId).prompt;
+                }
+              }
+              artifactContexts = incoming;
+              prompt = ensureInlineContextReferences(prompt, artifactContexts);
+            }
+            const nextDraft = { ...existing, prompt, artifactContexts };
+            const next = { ...state.draftsByThreadKey };
+            if (shouldRemoveDraft(nextDraft)) delete next[threadKey];
+            else next[threadKey] = nextDraft;
+            return { draftsByThreadKey: next };
+          });
+        },
         removeReviewComment: (threadRef, commentId) => {
           const threadKey = resolveComposerDraftKey(get(), threadRef);
           if (!threadKey || !commentId) return;
@@ -4842,6 +4916,7 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
                 ...current.reviewComments.map(reviewCommentContextReference),
                 ...current.threadContexts.map(threadContextReference),
                 ...current.environmentContexts.map(environmentContextReference),
+                ...current.artifactContexts,
                 ...current.previewAnnotations.map(previewAnnotationContextReference),
               ]),
               images: [],

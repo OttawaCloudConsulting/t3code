@@ -5922,6 +5922,46 @@
       }
     ]
   ],
+  "88aff73f3fd03946": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Claude Artifact ", ["count"], "개 읽음"],
+        "other": ["Claude Artifact ", ["count"], "개 읽음"]
+      }
+    ]
+  ],
+  "6ac8259320baf012": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Claude Artifact ", ["count"], "개 읽기 시도"],
+        "other": ["Claude Artifact ", ["count"], "개 읽기 시도"]
+      }
+    ]
+  ],
+  "e5f7a243afc283a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Claude Artifact ", ["count"], "개 편집함"],
+        "other": ["Claude Artifact ", ["count"], "개 편집함"]
+      }
+    ]
+  ],
+  "a1aa3d0f66832e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Claude Artifact ", ["count"], "개 편집 시도"],
+        "other": ["Claude Artifact ", ["count"], "개 편집 시도"]
+      }
+    ]
+  ],
   "5c1b76d71d997bd9": [
     [
       "count",

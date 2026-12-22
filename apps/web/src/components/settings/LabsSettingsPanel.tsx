@@ -127,6 +127,7 @@ function LabsSettings() {
         <WorkflowSkippedRunsRow />
         <BackgroundCompactionRow />
         <McpGatewayRow />
+        <ClaudeArtifactsRow />
         <SimlockHostsRow />
         <FastWorktreeCheckoutRow />
       </SettingsSection>
@@ -459,6 +460,31 @@ function McpGatewayRow() {
           checked={settings.mcpGatewayEnabled}
           onCheckedChange={(checked) => updateSettings({ mcpGatewayEnabled: Boolean(checked) })}
           aria-label={gt`MCP gateway`}
+        />
+      }
+    />
+  );
+}
+
+function ClaudeArtifactsRow() {
+  const searchableSetting = useSearchableSetting();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  const gt = useGT();
+  return (
+    <SettingsRow
+      serverScoped
+      {...searchableSetting("claude-artifacts-beta")}
+      settingKeys={["claudeArtifactsEnabled"]}
+      description={gt`Browse the pages and documents in your Claude account from a thread's right panel, and let agents read and edit the ones you add to a chat. Needs a Claude subscription sign-in.`}
+      control={
+        <ScopedSwitch
+          settingKeys={["claudeArtifactsEnabled"]}
+          checked={settings.claudeArtifactsEnabled}
+          onCheckedChange={(checked) =>
+            updateSettings({ claudeArtifactsEnabled: Boolean(checked) })
+          }
+          aria-label={gt`Claude Artifacts`}
         />
       }
     />

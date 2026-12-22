@@ -302,6 +302,9 @@ export const ServerProvider = Schema.Struct({
   supportsTextGeneration: Schema.optional(Schema.Boolean),
   /** Its text generation can read a checkout, which review guides need. */
   investigatesCheckout: Schema.optional(Schema.Boolean),
+  browsesArtifacts: Schema.optionalKey(Schema.Boolean),
+  /** Its own threads have Claude's Artifact tools, so T3's stay hidden there. */
+  nativeArtifactTools: Schema.optionalKey(Schema.Boolean),
   setup: Schema.optional(
     Schema.Struct({
       canAuthenticate: Schema.Boolean,

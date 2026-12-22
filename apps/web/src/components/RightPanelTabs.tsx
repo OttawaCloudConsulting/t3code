@@ -90,7 +90,7 @@ import {
 import { readLocalApi } from "~/localApi";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { Button } from "~/components/ui/button";
-import { AndroidIcon, AppleIcon } from "~/components/Icons";
+import { AndroidIcon, AppleIcon, ClaudeAI } from "~/components/Icons";
 import { Kbd } from "~/components/ui/kbd";
 import {
   Menu,
@@ -187,6 +187,7 @@ export interface RightPanelTabsProps {
   onAddSubagents?: (() => void) | undefined;
   /** Absent where side chats are not offered. */
   onAddSideChat?: (() => void) | undefined;
+  onAddArtifacts?: (() => void) | undefined;
   browserAvailable: boolean;
   terminalAvailable: boolean;
   diffAvailable: boolean;
@@ -195,6 +196,7 @@ export interface RightPanelTabsProps {
   pullRequestsAvailable: boolean;
   deviceAvailable: boolean;
   subagentsAvailable?: boolean;
+  artifactsAvailable?: boolean;
   subagentsStatus?: "approval" | "user_input" | "running" | null | undefined;
   sideChatAvailable?: boolean;
   /** Overrides the default reason while side chats are available but cannot start. */
@@ -226,6 +228,7 @@ const SURFACE_DISABLED_REASONS = {
   pullRequests: msg("This thread has no linked items."),
   device: msg("Devices are only available from a thread."),
   subagents: msg("This thread has no subagents yet."),
+  artifacts: msg("Sign in to Claude with a Claude subscription to browse artifacts."),
   sideChat: msg("Side chats start after the first message."),
 } as const;
 
@@ -253,6 +256,7 @@ const SURFACE_UNAVAILABLE_HINTS = {
   pullRequests: msg("No linked items available."),
   device: msg("Available from a thread."),
   subagents: msg("No subagents in this thread yet."),
+  artifacts: SURFACE_DISABLED_REASONS.artifacts,
   sideChat: msg("Available after the first message."),
 } as const;
 
@@ -381,6 +385,7 @@ function RightPanelEmptyState(props: {
   onAddSubagents?: (() => void) | undefined;
   /** Absent where side chats are not offered. */
   onAddSideChat?: (() => void) | undefined;
+  onAddArtifacts?: (() => void) | undefined;
   browserAvailable: boolean;
   terminalAvailable: boolean;
   diffAvailable: boolean;
@@ -389,6 +394,7 @@ function RightPanelEmptyState(props: {
   pullRequestsAvailable: boolean;
   deviceAvailable: boolean;
   subagentsAvailable: boolean;
+  artifactsAvailable: boolean;
   sideChatAvailable: boolean;
   sideChatDisabledReason: string | null;
 }) {
@@ -466,6 +472,19 @@ function RightPanelEmptyState(props: {
             available: props.subagentsAvailable,
             disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.subagents),
             onClick: props.onAddSubagents,
+          },
+        ]
+      : []),
+    ...(props.onAddArtifacts
+      ? [
+          {
+            label: msg("Claude Artifacts"),
+            description: msg("Browse the pages and documents in your Claude account."),
+            icon: ClaudeAI,
+            shortcut: "C",
+            available: props.artifactsAvailable,
+            disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.artifacts),
+            onClick: props.onAddArtifacts,
           },
         ]
       : []),
@@ -683,6 +702,8 @@ function surfaceTitle(
       return resolve(msg("Linked items"));
     case "subagents":
       return resolve(msg("Subagents"));
+    case "artifacts":
+      return surface.selected?.title || resolve(msg("Claude Artifacts"));
     case "issue":
       // A git host numbers its issues; a tracker with keys of its own, such as Linear, names them.
       return /^\d+$/.test(surface.key) ? `#${surface.key}` : surface.key;
@@ -785,6 +806,8 @@ function SurfaceIcon({
       );
     case "pull-requests":
       return <PullRequestGlyph.link className="size-3 shrink-0" />;
+    case "artifacts":
+      return <ClaudeAI className="size-3 shrink-0" />;
     case "subagents":
       return (
         <>
@@ -1441,6 +1464,18 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
           },
         ]
       : []),
+    ...(props.onAddArtifacts
+      ? [
+          {
+            label: msg("Claude Artifacts"),
+            icon: ClaudeAI,
+            shortcut: "C",
+            available: props.artifactsAvailable === true,
+            disabledReason: messages(SURFACE_DISABLED_REASONS.artifacts),
+            onClick: props.onAddArtifacts,
+          },
+        ]
+      : []),
     ...(props.onAddSideChat
       ? [
           {
@@ -2001,6 +2036,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
             onAddDevice={props.onAddDevice}
             onAddSubagents={props.onAddSubagents}
             onAddSideChat={props.onAddSideChat}
+            onAddArtifacts={props.onAddArtifacts}
             browserAvailable={props.browserAvailable}
             terminalAvailable={props.terminalAvailable}
             diffAvailable={props.diffAvailable}
@@ -2009,6 +2045,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
             pullRequestsAvailable={props.pullRequestsAvailable}
             deviceAvailable={props.deviceAvailable}
             subagentsAvailable={props.subagentsAvailable === true}
+            artifactsAvailable={props.artifactsAvailable === true}
             sideChatAvailable={props.sideChatAvailable === true}
             sideChatDisabledReason={props.sideChatDisabledReason ?? null}
           />

@@ -89,6 +89,8 @@ import { EnvironmentToolkit } from "./toolkits/environment/tools.ts";
 import * as EnvironmentHandlers from "./toolkits/environment/handlers.ts";
 import { ThemeToolkit } from "./toolkits/theme/tools.ts";
 import * as ThemeHandlers from "./toolkits/theme/handlers.ts";
+import { ClaudeArtifactToolkit } from "./toolkits/artifacts/tools.ts";
+import * as ClaudeArtifactHandlers from "./toolkits/artifacts/handlers.ts";
 import { HomeWidgetToolkit } from "./toolkits/homeWidgets/tools.ts";
 import * as HomeWidgetHandlers from "./toolkits/homeWidgets/handlers.ts";
 import { ProjectToolkit } from "./toolkits/project/tools.ts";
@@ -341,16 +343,33 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
       agentFeedback: settings.agentFeedback.mode,
       workflows: settings.workflowsEnabled,
       threadGroups: settings.threadGroupsEnabled,
+      claudeArtifactsOn: settings.claudeArtifactsEnabled,
     })),
     Effect.orElseSucceed(() => ({
       agentFeedback: "off" as const,
       workflows: false,
       threadGroups: false,
+      claudeArtifactsOn: false,
     })),
   );
   const pullRequests = yield* Effect.serviceOption(PullRequestService.PullRequestService);
   const projections = yield* Effect.serviceOption(ProjectionStore.ProjectionStoreV2);
   const sessions = yield* Effect.serviceOption(SessionStore.SessionStore);
+  const providerSnapshots = yield* Effect.serviceOption(ProviderRegistry.ProviderRegistry);
+  const offersClaudeArtifacts = Effect.fnUntraced(function* (
+    thread: McpInvocationContext.McpThreadCaller,
+  ) {
+    if (Option.isNone(providerSnapshots) || Option.isNone(projections)) return false;
+    const accounts = McpInvocationContext.claudeArtifactAccounts(
+      yield* providerSnapshots.value.getProviders,
+      thread.providerInstanceId,
+    );
+    if (!accounts?.ids.length) return false;
+    const shell = yield* projections.value
+      .getThreadShell(thread.threadId)
+      .pipe(Effect.orElseSucceed(() => null));
+    return shell !== null && shell.linkOrigin === undefined;
+  });
   // Auth runs once per request, so a response that streams on ends when the outside client's
   // session is revoked or expires. `events/stream` ends itself first with
   // `notifications/events/terminated`, which cutting the body here would lose.
@@ -470,7 +489,7 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
     );
     if (asked === undefined) return invalidModeLimit;
     const limited = McpInvocationContext.withRuntimeModeCeiling(asked, runtimeModeCeiling);
-    const { agentFeedback, workflows, threadGroups } = yield* settingsFlags;
+    const { agentFeedback, workflows, threadGroups, claudeArtifactsOn } = yield* settingsFlags;
     if (limited.client?.linked === true && linksDisabled !== undefined) {
       return linkedEnvironmentsOff;
     }
@@ -478,8 +497,13 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
     const forge =
       limited.thread === undefined ? undefined : yield* lookupForge(limited.thread.threadId);
     const toolExposure = parseMcpToolExposureMode(request.headers[MCP_TOOL_EXPOSURE_HEADER]);
+    const claudeArtifacts =
+      claudeArtifactsOn &&
+      limited.thread !== undefined &&
+      (yield* offersClaudeArtifacts(limited.thread));
     return {
       ...limited,
+      claudeArtifacts,
       questionCursor:
         limited.client?.linked === true
           ? request.headers[McpInvocationContext.QUESTION_CURSOR_HEADER]
@@ -1650,6 +1674,11 @@ const layerThemeToolkit = servedToolkitRegistration(ThemeToolkit, ThemeHandlers.
   Layer.provide(ThreadCommandExecutor.layer),
 );
 
+const layerArtifactToolkit = servedToolkitRegistration(
+  ClaudeArtifactToolkit,
+  ClaudeArtifactHandlers.layer,
+);
+
 // Only the unreleased Nitro app can place these widgets, so agents see the tools behind a flag.
 const layerHomeWidgetToolkit = Layer.unwrap(
   Effect.map(Effect.serviceOption(FeatureFlags.FeatureFlags), (flags) =>
@@ -1745,6 +1774,7 @@ export const layerTools = Layer.mergeAll(
   layerFeedbackToolkit,
   layerEnvironmentToolkit,
   layerThemeToolkit,
+  layerArtifactToolkit,
   layerHomeWidgetToolkit,
   layerPreviewControlsRegistration,
   layerWorktreeToolkitRegistration,

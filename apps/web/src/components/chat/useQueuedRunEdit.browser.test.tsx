@@ -271,6 +271,7 @@ const savedContent = (prompt: string) => ({
   previewAnnotations: [],
   threadContexts: [],
   environmentContexts: [],
+  artifactContexts: [],
 });
 
 const promptOf = (ref: ComposerThreadTarget) =>

@@ -439,7 +439,9 @@ export function useComposerContextImport(input: {
                     ? existing.record.id
                     : undefined,
                 })
-              : existing?.kind === "thread" || existing?.kind === "environment"
+              : existing?.kind === "thread" ||
+                  existing?.kind === "environment" ||
+                  existing?.kind === "artifact"
                 ? existing.record
                 : existing
                   ? (uploadedContextRecordFromDraft(existing) ?? undefined)
@@ -527,6 +529,15 @@ export function useComposerContextImport(input: {
           // but not in an answer to an agent's question, which carries no machines.
           if (questionAttachmentTarget !== null) break;
           addComposerDraftEnvironmentContexts(composerDraftTarget, [record], {
+            appendReference: false,
+          });
+          rewritten.set(record.contextId, record.contextId);
+          break;
+        }
+        case "artifact": {
+          if (questionAttachmentTarget !== null) break;
+          useComposerDraftStore.getState().setArtifactContexts(composerDraftTarget, [record], {
+            merge: true,
             appendReference: false,
           });
           rewritten.set(record.contextId, record.contextId);

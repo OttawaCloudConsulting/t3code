@@ -1658,6 +1658,46 @@
       }
     ]
   ],
+  "88aff73f3fd03946": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Read ", ["count"], " Claude Artifact"],
+        "other": ["Read ", ["count"], " Claude Artifacts"]
+      }
+    ]
+  ],
+  "6ac8259320baf012": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to read ", ["count"], " Claude Artifact"],
+        "other": ["Tried to read ", ["count"], " Claude Artifacts"]
+      }
+    ]
+  ],
+  "e5f7a243afc283a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Edited ", ["count"], " Claude Artifact"],
+        "other": ["Edited ", ["count"], " Claude Artifacts"]
+      }
+    ]
+  ],
+  "a1aa3d0f66832e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to edit ", ["count"], " Claude Artifact"],
+        "other": ["Tried to edit ", ["count"], " Claude Artifacts"]
+      }
+    ]
+  ],
   "5c1b76d71d997bd9": [
     [
       "count",
@@ -9125,6 +9165,7 @@
   "516ba3b741c07f77": "Invalid terminal launch input",
   "49413c094f376c9d": "This environment could not report usage.",
   "78a3c5c5e2ef4710": "This connection cannot change threads or projects.",
+  "f63210b3d85a8a46": "Open in T3 browser",
   "6299380f954608f7": "Could not reach this environment. Try again.",
   "697606d455431465": "This sign-in link is incomplete",
   "f3232d0fa98c4014": "Close this page and start the sign-in again from your agent.",
@@ -11229,6 +11270,12 @@
   ],
   "e72703927086da32": "Snapshot copying requires a secure browser connection.",
   "e23a337ce7f03a2c": "Open in system browser",
+  "9c774c025c34022c": "Untitled",
+  "20135205dc9d63a0": ["Claude Artifact, ", ["title"]],
+  "03449d86db2bbcba": "Claude Artifact, opens on claude.ai",
+  "6cf280f36e25ac88": "Claude Artifact",
+  "d61b52375e3be4c0": "Opens on claude.ai",
+  "518173459abbb666": "Claude account",
   "65f3b974446a77d7": "Copy Link",
   "46f3ce2313cc1fbf": "Link to thread",
   "3891abbe6d922b98": "Unlink from thread",
@@ -13643,6 +13690,19 @@
   ],
   "8ee720af9d54a762": "Preview unavailable",
   "21143872c444ccc5": "Could not load artifacts",
+  "1631557ef38381a9": "No artifacts yet",
+  "8aafc365b32482d7": "Pages and documents Claude publishes for this account appear here.",
+  "5f7610d7c1b0335c": "This kind of artifact has its own editor on claude.ai.",
+  "ee8fea312048071b": "This artifact uses connectors or saved data that only work on claude.ai.",
+  "44652359f832c18e": "This artifact loads files that only claude.ai serves.",
+  "9eaa2c9efa568461": "This artifact is too large to show here.",
+  "98573abcd8a25522": "Claude Artifacts is off",
+  "88a490011e1f5e3c": "Turn it on for this machine in Settings → Labs.",
+  "0d672a2f1d538f49": "Could not load this artifact",
+  "cad34f588ed60d16": "Claude Artifacts are unavailable",
+  "8cc15a6f70507c21": "Shared with you",
+  "30d82b7e019e278f": "Showing the most recent artifacts. Open claude.ai to see the rest.",
+  "43fffde852a151b4": "Still preview. Open it on claude.ai to present or edit.",
   "8a1f9bbe21d7c3c8": "Previous",
   "5eb8c8980296dbfb": "Next",
   "c317fa79a76d4963": "Source",
@@ -17432,6 +17492,7 @@
   "bfe8496c33b2169d": "Background compaction",
   "26cd67453faa971d": "T3 Code handles HTTP MCP sign-in. Sign in again here if you signed in elsewhere. Once T3 Code knows the tools, Claude starts command servers on first use. To start a server every session, use Settings → Tools. Changes apply when the agent restarts.",
   "889c35cc22f62748": "MCP gateway",
+  "84401b7d46a3fcac": "Browse the pages and documents in your Claude account from a thread's right panel, and let agents read and edit the ones you add to a chat. Needs a Claude subscription sign-in.",
   "a9a30551ce8c448f": "Simlock device hosts",
   "852caba091be79ab": "On a Mac, clone new worktrees from a checkout cached in the T3 home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
   "eaa192350a5a77de": "Fast worktree checkout",
@@ -21048,6 +21109,7 @@
   "d2f2aa0fd4e21fc9": "tab complete autocomplete completion predict next prompt message claude codex ghost text",
   "c6fcc247fc1ddb08": "Reset suggest next prompt to default",
   "68cb5aca87d53d1d": "beta mcp server gateway sign in oauth token claude codex connector proxy",
+  "ea779601dceeabb5": "beta claude artifacts pages documents right panel add to chat agents",
   "6c09c8eca7fa5da8": "Simlock device hosts (alpha)",
   "f64cfb78d6194173": "beta alpha simlock callstack simulator emulator ios android pool lease gateway",
   "53893f6abff70b43": "beta fast worktree checkout clone apfs copy-on-write cache macos speed",
@@ -23156,10 +23218,14 @@
   "d5955ff43dc976f4": "Thread pop-out windows",
   "0419a86dcbff1088": "beta popout pop out detach floating standalone thread window",
   "1157f537c401b4c1": "Show subagents",
+  "96e6aad5d9681b4f": "Show Claude Artifacts",
   "812a2837be6f89a7": "This thread has no subagents yet.",
+  "cd6f32850e9a3e2e": "Sign in to Claude with a Claude subscription to browse artifacts.",
   "af78759c2937cec5": "No subagents in this thread yet.",
   "9a471246c0b75e69": "Subagents",
   "87c43dba480dd8e0": "Watch and open subagents running for this thread.",
+  "c7007c04181bfd3b": "Claude Artifacts",
+  "3aeddc198d36ea31": "Browse the pages and documents in your Claude account.",
   "37369a29116b293b": "Back to subagents",
   "8d085c9ed0273724": "Stop entire workflow",
   "e7f34f4a3a1ad8ad": "Stop subagent",

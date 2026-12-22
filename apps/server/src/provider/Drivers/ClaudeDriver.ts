@@ -70,6 +70,12 @@ import {
   mergeClaudeProcessEnvironment,
   resolveClaudeHomePath,
 } from "./ClaudeHome.ts";
+import { readClaudeSettings } from "./ClaudeSkills.ts";
+import {
+  claudeLoginBrowsesArtifacts,
+  claudeNativeArtifactTools,
+  makeClaudeArtifacts,
+} from "../ClaudeArtifacts.ts";
 import { makeClaudeAuth } from "../ClaudeAuth.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { makeClaudeMaintenanceResolution } from "./ClaudeMaintenance.ts";
@@ -171,9 +177,24 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
     });
     // The vendor install script puts `claude` where the default binary path finds it.
     const canInstall = ["", "claude"].includes(config.binaryPath.trim());
-    const stampIdentity = (provider: Parameters<typeof stampInstanceIdentity>[0]) => ({
-      ...stampInstanceIdentity(provider),
-      setup: { canAuthenticate: true, canInstall },
+    const stampIdentity = Effect.fnUntraced(function* (
+      provider: Parameters<typeof stampInstanceIdentity>[0],
+    ) {
+      const identity = {
+        ...stampInstanceIdentity(provider),
+        setup: { canAuthenticate: true, canInstall },
+      };
+      if (!claudeLoginBrowsesArtifacts(provider.auth)) return identity;
+      // Read on every check, so a settings.json edit reaches the next refresh.
+      const settings = yield* readClaudeSettings(effectiveConfig, undefined, processEnv).pipe(
+        Effect.provideService(FileSystem.FileSystem, fileSystem),
+        Effect.provideService(Path.Path, path),
+      );
+      return {
+        ...identity,
+        browsesArtifacts: true,
+        ...(claudeNativeArtifactTools(processEnv, settings) ? { nativeArtifactTools: true } : {}),
+      };
     });
 
     const scopedLimitNames = yield* makeClaudeScopedLimitNames;
@@ -329,7 +350,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
               ? Cache.invalidateAll(capabilitiesProbeCache)
               : Effect.void,
           ),
-          Effect.map(stampIdentity),
+          Effect.flatMap(stampIdentity),
         ),
       ),
       // Disabled checks never reach the probe; failed version checks and interruption stop it early.
@@ -413,7 +434,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
       initialSnapshot: (settings) =>
         modelCatalog.pipe(
           Effect.flatMap((catalog) => makePendingClaudeProvider(settings.provider, catalog)),
-          Effect.map(stampIdentity),
+          Effect.flatMap(stampIdentity),
         ),
       checkProvider,
       checkUsageLimits,
@@ -456,6 +477,20 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
         Effect.ignore,
       ),
     });
+
+    const claudeArtifacts = yield* makeClaudeArtifacts({
+      settings: effectiveConfig,
+      environment: processEnv,
+      cwd: stateDir,
+    }).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner));
+    const artifactsFailure = (cause: Effect.Error<typeof claudeArtifacts.list>) =>
+      new ProviderDriverError({ driver: DRIVER_KIND, instanceId, detail: cause.message, cause });
+    const artifacts: NonNullable<ProviderInstance["artifacts"]> = {
+      list: claudeArtifacts.list.pipe(Effect.mapError(artifactsFailure)),
+      read: (id) => claudeArtifacts.read(id).pipe(Effect.mapError(artifactsFailure)),
+      source: (input) => claudeArtifacts.source(input).pipe(Effect.mapError(artifactsFailure)),
+      edit: (input) => claudeArtifacts.edit(input).pipe(Effect.mapError(artifactsFailure)),
+    };
 
     // Same rules as Codex: serialised on the config directory that holds the
     // login, one request id kept until Claude answers (a cooldown or rate
@@ -577,6 +612,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
       textGeneration,
       investigatesCheckout: true,
       consumeResetCredit,
+      artifacts,
       auth,
     } satisfies ProviderInstance;
   }),

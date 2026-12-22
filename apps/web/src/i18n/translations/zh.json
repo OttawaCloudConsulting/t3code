@@ -1487,6 +1487,46 @@
       }
     ]
   ],
+  "88aff73f3fd03946": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["已读取 ", ["count"], " 个 Claude Artifact"],
+        "other": ["已读取 ", ["count"], " 个 Claude Artifact"]
+      }
+    ]
+  ],
+  "6ac8259320baf012": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["尝试读取 ", ["count"], " 个 Claude Artifact"],
+        "other": ["尝试读取 ", ["count"], " 个 Claude Artifact"]
+      }
+    ]
+  ],
+  "e5f7a243afc283a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["已编辑 ", ["count"], " 个 Claude Artifact"],
+        "other": ["已编辑 ", ["count"], " 个 Claude Artifact"]
+      }
+    ]
+  ],
+  "a1aa3d0f66832e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["尝试编辑 ", ["count"], " 个 Claude Artifact"],
+        "other": ["尝试编辑 ", ["count"], " 个 Claude Artifact"]
+      }
+    ]
+  ],
   "5c1b76d71d997bd9": [
     [
       "count",
@@ -8467,6 +8507,7 @@
   "516ba3b741c07f77": "无效的终端启动参数",
   "49413c094f376c9d": "此环境无法报告用量。",
   "78a3c5c5e2ef4710": "此连接无法更改会话或项目。",
+  "f63210b3d85a8a46": "在 T3 浏览器中打开",
   "6299380f954608f7": "无法访问此环境。请重试。",
   "697606d455431465": "此登录链接不完整",
   "f3232d0fa98c4014": "请关闭此页面，然后从你的智能体重新发起登录。",
@@ -10513,6 +10554,12 @@
   ],
   "e72703927086da32": "复制快照需要安全的浏览器连接。",
   "e23a337ce7f03a2c": "在系统浏览器中打开",
+  "9c774c025c34022c": "无标题",
+  "20135205dc9d63a0": ["Claude Artifact，", ["title"]],
+  "03449d86db2bbcba": "Claude Artifact，在 claude.ai 上打开",
+  "6cf280f36e25ac88": "Claude Artifact",
+  "d61b52375e3be4c0": "在 claude.ai 上打开",
+  "518173459abbb666": "Claude 账户",
   "65f3b974446a77d7": "复制链接",
   "46f3ce2313cc1fbf": "关联到会话",
   "3891abbe6d922b98": "取消与会话的关联",
@@ -12845,6 +12892,19 @@
   ],
   "8ee720af9d54a762": "无法预览",
   "21143872c444ccc5": "无法加载构件",
+  "1631557ef38381a9": "还没有工件",
+  "8aafc365b32482d7": "Claude 为此账户发布的页面和文档会显示在这里。",
+  "5f7610d7c1b0335c": "这类工件在 claude.ai 上有专用编辑器。",
+  "ee8fea312048071b": "此工件使用的连接器或已保存数据仅在 claude.ai 上可用。",
+  "44652359f832c18e": "此工件加载的文件仅由 claude.ai 提供。",
+  "9eaa2c9efa568461": "此工件太大，无法在此显示。",
+  "98573abcd8a25522": "Claude Artifacts 已关闭",
+  "88a490011e1f5e3c": "在这台机器的“设置 → 实验功能”中开启。",
+  "0d672a2f1d538f49": "无法加载此工件",
+  "cad34f588ed60d16": "Claude Artifacts 不可用",
+  "8cc15a6f70507c21": "与你共享",
+  "30d82b7e019e278f": "当前显示最近的工件。打开 claude.ai 查看其余工件。",
+  "43fffde852a151b4": "静态预览。要演示或编辑，请在 claude.ai 上打开。",
   "8a1f9bbe21d7c3c8": "上一页",
   "5eb8c8980296dbfb": "下一页",
   "c317fa79a76d4963": "源代码",
@@ -16392,6 +16452,7 @@
   "bfe8496c33b2169d": "后台压缩",
   "26cd67453faa971d": "T3 Code 负责登录 HTTP MCP 服务器。如果已在其他地方登录，请在此重新登录。T3 Code 获取工具列表后，Claude 会在首次使用时启动命令服务器。如需每次会话都启动某个服务器，请在“设置 → 工具”中指定。更改将在智能体重启后生效。",
   "889c35cc22f62748": "MCP 网关",
+  "84401b7d46a3fcac": "在会话的右侧面板中浏览你 Claude 账户中的页面和文档，并让智能体读取和编辑你添加到聊天中的内容。需要使用 Claude 订阅登录。",
   "a9a30551ce8c448f": "Simlock 设备主机",
   "852caba091be79ab": "在 Mac 上，从缓存在 T3 主目录中的工作副本克隆新的工作树，无需逐个写入每个文件。无法使用时改为 Git 的常规检出。关闭后会删除缓存。",
   "eaa192350a5a77de": "快速创建工作树",
@@ -19917,6 +19978,7 @@
   "d2f2aa0fd4e21fc9": "tab complete Tab 补全 自动补全 预测下一条提示词 下一条消息 Claude Codex 幽灵文本",
   "c6fcc247fc1ddb08": "重置下一个提示词建议为默认值",
   "68cb5aca87d53d1d": "测试版 mcp 服务器 网关 gateway 登录 oauth 令牌 claude codex 连接器 代理",
+  "ea779601dceeabb5": "测试版 claude artifacts 工件 页面 文档 右侧面板 添加到聊天 智能体",
   "6c09c8eca7fa5da8": "Simlock 设备主机（早期测试）",
   "f64cfb78d6194173": "测试版 alpha simlock callstack 模拟器 ios android 池 租用 网关",
   "53893f6abff70b43": "测试版 快速工作树检出 克隆 apfs 写时复制 缓存 macos 速度",
@@ -21865,10 +21927,14 @@
   "d5955ff43dc976f4": "独立会话窗口",
   "0419a86dcbff1088": "beta 弹出 独立 浮动 窗口 会话",
   "1157f537c401b4c1": "显示子智能体",
+  "96e6aad5d9681b4f": "显示 Claude Artifacts",
   "812a2837be6f89a7": "此会话还没有子智能体。",
+  "cd6f32850e9a3e2e": "使用 Claude 订阅登录 Claude 以浏览工件。",
   "af78759c2937cec5": "此会话中还没有子智能体。",
   "9a471246c0b75e69": "子智能体",
   "87c43dba480dd8e0": "查看并打开此会话正在运行的子智能体。",
+  "c7007c04181bfd3b": "Claude Artifacts",
+  "3aeddc198d36ea31": "浏览你 Claude 账户中的页面和文档。",
   "37369a29116b293b": "返回子智能体列表",
   "8d085c9ed0273724": "停止整个工作流",
   "e7f34f4a3a1ad8ad": "停止子智能体",

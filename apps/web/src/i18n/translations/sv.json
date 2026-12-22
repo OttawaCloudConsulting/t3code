@@ -1683,6 +1683,46 @@
       }
     ]
   ],
+  "88aff73f3fd03946": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Läste ", ["count"], " Claude Artifact"],
+        "other": ["Läste ", ["count"], " Claude Artifacts"]
+      }
+    ]
+  ],
+  "6ac8259320baf012": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Försökte läsa ", ["count"], " Claude Artifact"],
+        "other": ["Försökte läsa ", ["count"], " Claude Artifacts"]
+      }
+    ]
+  ],
+  "e5f7a243afc283a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Redigerade ", ["count"], " Claude Artifact"],
+        "other": ["Redigerade ", ["count"], " Claude Artifacts"]
+      }
+    ]
+  ],
+  "a1aa3d0f66832e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Försökte redigera ", ["count"], " Claude Artifact"],
+        "other": ["Försökte redigera ", ["count"], " Claude Artifacts"]
+      }
+    ]
+  ],
   "5c1b76d71d997bd9": [
     [
       "count",
@@ -9224,6 +9264,7 @@
   "516ba3b741c07f77": "Ogiltig indata för terminalstart",
   "49413c094f376c9d": "Den här miljön kunde inte rapportera användning.",
   "78a3c5c5e2ef4710": "Den här anslutningen kan inte ändra trådar eller projekt.",
+  "f63210b3d85a8a46": "Öppna i T3:s webbläsare",
   "6299380f954608f7": "Kunde inte nå den här miljön. Försök igen.",
   "697606d455431465": "Den här inloggningslänken är ofullständig",
   "f3232d0fa98c4014": "Stäng den här sidan och starta inloggningen igen från din agent.",
@@ -11355,6 +11396,12 @@
   ],
   "e72703927086da32": "Kopiering av ögonblicksbilder kräver en säker webbläsaranslutning.",
   "e23a337ce7f03a2c": "Öppna i systemets webbläsare",
+  "9c774c025c34022c": "Namnlös",
+  "20135205dc9d63a0": ["Claude Artifact, ", ["title"]],
+  "03449d86db2bbcba": "Claude Artifact, öppnas på claude.ai",
+  "6cf280f36e25ac88": "Claude Artifact",
+  "d61b52375e3be4c0": "Öppnas på claude.ai",
+  "518173459abbb666": "Claude-konto",
   "65f3b974446a77d7": "Kopiera länk",
   "46f3ce2313cc1fbf": "Länka till tråd",
   "3891abbe6d922b98": "Ta bort länk från tråd",
@@ -13787,6 +13834,19 @@
   ],
   "8ee720af9d54a762": "Förhandsvisning saknas",
   "21143872c444ccc5": "Det gick inte att läsa in artefakterna",
+  "1631557ef38381a9": "Inga artefakter än",
+  "8aafc365b32482d7": "Sidor och dokument som Claude publicerar för det här kontot visas här.",
+  "5f7610d7c1b0335c": "Den här typen av artefakt har en egen redigerare på claude.ai.",
+  "ee8fea312048071b": "Den här artefakten använder kopplingar eller sparade data som bara fungerar på claude.ai.",
+  "44652359f832c18e": "Den här artefakten läser in filer som bara claude.ai tillhandahåller.",
+  "9eaa2c9efa568461": "Den här artefakten är för stor för att visas här.",
+  "98573abcd8a25522": "Claude Artifacts är avstängt",
+  "88a490011e1f5e3c": "Slå på det för den här datorn i Inställningar → Labs.",
+  "0d672a2f1d538f49": "Kunde inte läsa in den här artefakten",
+  "cad34f588ed60d16": "Claude Artifacts är inte tillgängligt",
+  "8cc15a6f70507c21": "Delad med dig",
+  "30d82b7e019e278f": "Visar de senaste artefakterna. Öppna claude.ai för att se resten.",
+  "43fffde852a151b4": "Stillbildsförhandsvisning. Öppna den på claude.ai för att presentera eller redigera.",
   "8a1f9bbe21d7c3c8": "Föregående",
   "5eb8c8980296dbfb": "Nästa",
   "c317fa79a76d4963": "Källkod",
@@ -17543,6 +17603,7 @@
   "bfe8496c33b2169d": "Komprimering i bakgrunden",
   "26cd67453faa971d": "T3 Code hanterar inloggning på MCP-servrar via HTTP. Om du loggade in någon annanstans loggar du in igen här. När T3 Code känner till verktygen startar Claude kommandoservrar vid första användningen. Om en server ska starta vid varje session väljer du Inställningar → Verktyg. Ändringarna gäller när agenten startas om.",
   "889c35cc22f62748": "MCP-gateway",
+  "84401b7d46a3fcac": "Bläddra bland sidorna och dokumenten i ditt Claude-konto från en tråds högerpanel och låt agenter läsa och redigera dem du lägger till i en chatt. Kräver inloggning med en Claude-prenumeration.",
   "a9a30551ce8c448f": "Simlock-enhetsvärdar",
   "852caba091be79ab": "På en Mac klonas nya worktrees från en utcheckning som cachas i T3-hemmappen i stället för att varje fil skrivs. Använder Gits vanliga utcheckning när det inte går. Om du stänger av det tas cachen bort.",
   "eaa192350a5a77de": "Snabb utcheckning av worktree",
@@ -21198,6 +21259,7 @@
   "d2f2aa0fd4e21fc9": "tab complete autokomplettering komplettering förutsäg nästa prompt meddelande claude codex spöktext",
   "c6fcc247fc1ddb08": "Återställ förslag på nästa prompt till standard",
   "68cb5aca87d53d1d": "beta mcp server gateway logga in oauth token claude codex anslutning proxy",
+  "ea779601dceeabb5": "beta claude artifacts artefakter sidor dokument högerpanel lägg till i chatten agenter",
   "6c09c8eca7fa5da8": "Simlock-enhetsvärdar (alfa)",
   "f64cfb78d6194173": "beta alpha simlock callstack simulator emulator ios android pool lån gateway",
   "53893f6abff70b43": "beta snabb worktree utcheckning klon apfs copy-on-write cache macos hastighet",
@@ -23290,10 +23352,14 @@
   "d5955ff43dc976f4": "Fristående trådfönster",
   "0419a86dcbff1088": "beta popout lossa flytande fristående tråd fönster",
   "1157f537c401b4c1": "Visa subagenter",
+  "96e6aad5d9681b4f": "Visa Claude Artifacts",
   "812a2837be6f89a7": "Den här tråden har inga subagenter ännu.",
+  "cd6f32850e9a3e2e": "Logga in på Claude med en Claude-prenumeration för att bläddra bland artefakter.",
   "af78759c2937cec5": "Inga subagenter i den här tråden ännu.",
   "9a471246c0b75e69": "Subagenter",
   "87c43dba480dd8e0": "Följ och öppna subagenter som körs för den här tråden.",
+  "c7007c04181bfd3b": "Claude Artifacts",
+  "3aeddc198d36ea31": "Bläddra bland sidorna och dokumenten i ditt Claude-konto.",
   "37369a29116b293b": "Tillbaka till subagenter",
   "8d085c9ed0273724": "Stoppa hela arbetsflödet",
   "e7f34f4a3a1ad8ad": "Stoppa subagent",

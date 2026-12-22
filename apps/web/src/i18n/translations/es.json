@@ -1688,6 +1688,46 @@
       }
     ]
   ],
+  "88aff73f3fd03946": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Se leyó ", ["count"], " Claude Artifact"],
+        "other": ["Se leyeron ", ["count"], " Claude Artifacts"]
+      }
+    ]
+  ],
+  "6ac8259320baf012": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Se intentó leer ", ["count"], " Claude Artifact"],
+        "other": ["Se intentó leer ", ["count"], " Claude Artifacts"]
+      }
+    ]
+  ],
+  "e5f7a243afc283a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Se editó ", ["count"], " Claude Artifact"],
+        "other": ["Se editaron ", ["count"], " Claude Artifacts"]
+      }
+    ]
+  ],
+  "a1aa3d0f66832e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Se intentó editar ", ["count"], " Claude Artifact"],
+        "other": ["Se intentó editar ", ["count"], " Claude Artifacts"]
+      }
+    ]
+  ],
   "5c1b76d71d997bd9": [
     [
       "count",
@@ -9268,6 +9308,7 @@
   "516ba3b741c07f77": "Datos de inicio de terminal no válidos",
   "49413c094f376c9d": "Este entorno no pudo informar del uso.",
   "78a3c5c5e2ef4710": "Esta conexión no puede cambiar hilos ni proyectos.",
+  "f63210b3d85a8a46": "Abrir en el navegador de T3",
   "6299380f954608f7": "No se pudo acceder a este entorno. Vuelve a intentarlo.",
   "697606d455431465": "Este enlace de inicio de sesión está incompleto",
   "f3232d0fa98c4014": "Cierra esta página y vuelve a iniciar sesión desde tu agente.",
@@ -11390,6 +11431,12 @@
   ],
   "e72703927086da32": "Copiar instantáneas requiere una conexión segura del navegador.",
   "e23a337ce7f03a2c": "Abrir en el navegador del sistema",
+  "9c774c025c34022c": "Sin título",
+  "20135205dc9d63a0": ["Claude Artifact, ", ["title"]],
+  "03449d86db2bbcba": "Claude Artifact, se abre en claude.ai",
+  "6cf280f36e25ac88": "Claude Artifact",
+  "d61b52375e3be4c0": "Se abre en claude.ai",
+  "518173459abbb666": "Cuenta de Claude",
   "65f3b974446a77d7": "Copiar enlace",
   "46f3ce2313cc1fbf": "Vincular al hilo",
   "3891abbe6d922b98": "Desvincular del hilo",
@@ -13847,6 +13894,19 @@
   ],
   "8ee720af9d54a762": "Vista previa no disponible",
   "21143872c444ccc5": "No se pudieron cargar los artefactos",
+  "1631557ef38381a9": "Aún no hay artefactos",
+  "8aafc365b32482d7": "Las páginas y los documentos que Claude publica para esta cuenta aparecen aquí.",
+  "5f7610d7c1b0335c": "Este tipo de artefacto tiene su propio editor en claude.ai.",
+  "ee8fea312048071b": "Este artefacto usa conectores o datos guardados que solo funcionan en claude.ai.",
+  "44652359f832c18e": "Este artefacto carga archivos que solo sirve claude.ai.",
+  "9eaa2c9efa568461": "Este artefacto es demasiado grande para mostrarlo aquí.",
+  "98573abcd8a25522": "Claude Artifacts está desactivado",
+  "88a490011e1f5e3c": "Actívalo para esta máquina en Ajustes → Experimentos.",
+  "0d672a2f1d538f49": "No se pudo cargar este artefacto",
+  "cad34f588ed60d16": "Claude Artifacts no está disponible",
+  "8cc15a6f70507c21": "Compartido contigo",
+  "30d82b7e019e278f": "Se muestran los artefactos más recientes. Abre claude.ai para ver el resto.",
+  "43fffde852a151b4": "Vista previa estática. Ábrelo en claude.ai para presentarlo o editarlo.",
   "8a1f9bbe21d7c3c8": "Anterior",
   "5eb8c8980296dbfb": "Siguiente",
   "c317fa79a76d4963": "Código fuente",
@@ -17631,6 +17691,7 @@
   "bfe8496c33b2169d": "Compactación en segundo plano",
   "26cd67453faa971d": "T3 Code gestiona el inicio de sesión en servidores MCP HTTP. Si iniciaste sesión en otro lugar, vuelve a hacerlo aquí. Una vez que T3 Code conoce las herramientas, Claude inicia los servidores de comandos al usarlos por primera vez. Para iniciar un servidor en cada sesión, ve a Configuración → Herramientas. Los cambios se aplican al reiniciar el agente.",
   "889c35cc22f62748": "Pasarela MCP",
+  "84401b7d46a3fcac": "Explora las páginas y los documentos de tu cuenta de Claude desde el panel derecho de un hilo y deja que los agentes lean y editen los que añadas a un chat. Requiere iniciar sesión con una suscripción de Claude.",
   "a9a30551ce8c448f": "Hosts de dispositivos Simlock",
   "852caba091be79ab": "En un Mac, clona los nuevos worktrees desde un checkout en caché en la carpeta de inicio de T3 en lugar de escribir cada archivo. Usa el checkout normal de Git cuando no puede. Al desactivarlo se elimina la caché.",
   "eaa192350a5a77de": "Checkout rápido de worktrees",
@@ -21297,6 +21358,7 @@
   "d2f2aa0fd4e21fc9": "tab complete autocompletar completado predecir siguiente prompt mensaje claude codex texto fantasma",
   "c6fcc247fc1ddb08": "Restablecer la sugerencia del siguiente prompt al valor predeterminado",
   "68cb5aca87d53d1d": "beta mcp servidor pasarela gateway iniciar sesión oauth token claude codex conector proxy",
+  "ea779601dceeabb5": "beta claude artifacts artefactos páginas documentos panel derecho añadir al chat agentes",
   "6c09c8eca7fa5da8": "Hosts de dispositivos Simlock (alfa)",
   "f64cfb78d6194173": "beta alfa simlock callstack simulador emulador ios android grupo préstamo gateway",
   "53893f6abff70b43": "beta worktree rápido checkout clonar apfs copy-on-write caché macos velocidad",
@@ -23453,10 +23515,14 @@
   "d5955ff43dc976f4": "Ventanas emergentes de hilos",
   "0419a86dcbff1088": "beta popout emergente separar flotante independiente hilo ventana",
   "1157f537c401b4c1": "Mostrar subagentes",
+  "96e6aad5d9681b4f": "Mostrar Claude Artifacts",
   "812a2837be6f89a7": "Este hilo aún no tiene subagentes.",
+  "cd6f32850e9a3e2e": "Inicia sesión en Claude con una suscripción de Claude para explorar los artefactos.",
   "af78759c2937cec5": "Aún no hay subagentes en este hilo.",
   "9a471246c0b75e69": "Subagentes",
   "87c43dba480dd8e0": "Sigue y abre los subagentes en ejecución de este hilo.",
+  "c7007c04181bfd3b": "Claude Artifacts",
+  "3aeddc198d36ea31": "Explora las páginas y los documentos de tu cuenta de Claude.",
   "37369a29116b293b": "Volver a subagentes",
   "8d085c9ed0273724": "Detener todo el flujo de trabajo",
   "e7f34f4a3a1ad8ad": "Detener subagente",

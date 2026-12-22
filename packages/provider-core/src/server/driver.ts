@@ -8,6 +8,8 @@ import type {
   ProviderDriverKind,
   ResolvedProviderInstanceEnvironment,
   ProviderInstanceId,
+  ProviderListArtifactsResult,
+  ProviderReadArtifactResult,
   ProviderRuntimeModeLimit,
   ServerProvider,
   ServerProviderWorkspaceSnapshot,
@@ -75,6 +77,23 @@ export interface ProviderInstance {
   readonly consumeResetCredit?: (
     creditId: string | undefined,
   ) => Effect.Effect<ProviderConsumeResetCreditOutcome, ProviderDriverError>;
+  readonly artifacts?: {
+    readonly list: Effect.Effect<ProviderListArtifactsResult, ProviderDriverError>;
+    readonly read: (
+      artifactId: string,
+    ) => Effect.Effect<ProviderReadArtifactResult, ProviderDriverError>;
+    readonly source: (input: {
+      readonly artifact: string;
+      readonly path?: string | undefined;
+      readonly offset?: number | undefined;
+      readonly limit?: number | undefined;
+    }) => Effect.Effect<{ readonly refused: boolean; readonly text: string }, ProviderDriverError>;
+    readonly edit: (input: {
+      readonly artifactId: string;
+      readonly baseVersion: string;
+      readonly edits: ReadonlyArray<{ readonly oldText: string; readonly newText: string }>;
+    }) => Effect.Effect<{ readonly refused: boolean; readonly text: string }, ProviderDriverError>;
+  };
   readonly orchestrationAdapter: ProviderAdapter.ProviderAdapter["Service"];
   readonly textGeneration: ProviderTextGeneration;
   /** Its text generation can investigate a checkout read-only, which review guides need. */

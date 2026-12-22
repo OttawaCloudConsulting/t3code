@@ -6582,6 +6582,54 @@
       }
     ]
   ],
+  "88aff73f3fd03946": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Прочитано ", ["count"], " Claude Artifacts"],
+        "many": ["Прочитано ", ["count"], " Claude Artifacts"],
+        "one": ["Прочитан ", ["count"], " Claude Artifact"],
+        "other": ["Прочитано ", ["count"], " Claude Artifacts"]
+      }
+    ]
+  ],
+  "6ac8259320baf012": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Попытка прочитать ", ["count"], " Claude Artifacts"],
+        "many": ["Попытка прочитать ", ["count"], " Claude Artifacts"],
+        "one": ["Попытка прочитать ", ["count"], " Claude Artifact"],
+        "other": ["Попытка прочитать ", ["count"], " Claude Artifacts"]
+      }
+    ]
+  ],
+  "e5f7a243afc283a1": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Изменено ", ["count"], " Claude Artifacts"],
+        "many": ["Изменено ", ["count"], " Claude Artifacts"],
+        "one": ["Изменён ", ["count"], " Claude Artifact"],
+        "other": ["Изменено ", ["count"], " Claude Artifacts"]
+      }
+    ]
+  ],
+  "a1aa3d0f66832e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Попытка изменить ", ["count"], " Claude Artifacts"],
+        "many": ["Попытка изменить ", ["count"], " Claude Artifacts"],
+        "one": ["Попытка изменить ", ["count"], " Claude Artifact"],
+        "other": ["Попытка изменить ", ["count"], " Claude Artifacts"]
+      }
+    ]
+  ],
   "5c1b76d71d997bd9": [
     [
       "count",

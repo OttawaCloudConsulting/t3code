@@ -444,6 +444,7 @@ import {
   ProviderConsumeResetCreditInput,
   ProviderConsumeResetCreditResult,
 } from "./providerUsageLimits.ts";
+import { ProviderListArtifactsResult, ProviderReadArtifactResult } from "./providerArtifacts.ts";
 import { UsagePricing, UsageReadError, UsageSummary, UsageSummaryInput } from "./usage.ts";
 import {
   StorageCleanupReport,
@@ -583,6 +584,8 @@ export const WS_METHODS = {
   providerMcpSignInComplete: "provider.mcpSignIn.complete",
   providerAuthStart: "provider.auth.start",
   providerConsumeResetCredit: "provider.consumeResetCredit",
+  providerListArtifacts: "provider.artifacts.list",
+  providerReadArtifact: "provider.artifacts.read",
   providerAuthComplete: "provider.auth.complete",
   chatGptReconnectProfile: "provider.chatgpt.reconnect-profile",
   chatGptImportProfile: "provider.chatgpt.import-profile",
@@ -911,6 +914,18 @@ const WsProviderConsumeResetCreditRpc = Rpc.make(WS_METHODS.providerConsumeReset
   payload: ProviderConsumeResetCreditInput,
   success: ProviderConsumeResetCreditResult,
   error: Schema.Union([ProviderSetupError, UsageLimitSourceError, EnvironmentAuthorizationError]),
+});
+
+const WsProviderListArtifactsRpc = Rpc.make(WS_METHODS.providerListArtifacts, {
+  payload: Schema.Struct({ instanceId: ProviderInstanceId }),
+  success: ProviderListArtifactsResult,
+  error: ProviderSetupRpcError,
+});
+
+const WsProviderReadArtifactRpc = Rpc.make(WS_METHODS.providerReadArtifact, {
+  payload: Schema.Struct({ instanceId: ProviderInstanceId, artifactId: TrimmedNonEmptyString }),
+  success: ProviderReadArtifactResult,
+  error: ProviderSetupRpcError,
 });
 
 const WsProviderAuthStartRpc = Rpc.make(WS_METHODS.providerAuthStart, {
@@ -2800,6 +2815,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsToolsAgentMcpServersRpc,
   WsServerUpdateProviderRpc,
   WsProviderConsumeResetCreditRpc,
+  WsProviderListArtifactsRpc,
+  WsProviderReadArtifactRpc,
   WsProviderAuthStartRpc,
   WsProviderAuthCompleteRpc,
   WsChatGptReconnectProfileRpc,

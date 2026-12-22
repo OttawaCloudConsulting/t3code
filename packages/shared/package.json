@@ -26,6 +26,7 @@
       "import": "./src/pullRequestAnchor.ts"
     },
     "./pullRequestArtifact": "./src/pullRequestArtifact.ts",
+    "./providerArtifactDocument": "./src/providerArtifactDocument.ts",
     "./changedFileKind": {
       "types": "./src/changedFileKind.ts",
       "import": "./src/changedFileKind.ts"

@@ -9,6 +9,7 @@ import {
   OrchestratorMcpFailure,
   PreviewTabId,
   ProjectId,
+  ProviderDriverKind,
   ProviderInstanceId,
   ProviderInteractionMode,
   RuntimeMode,
@@ -55,6 +56,7 @@ import * as Sqlite from "../persistence/Sqlite.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as PreviewManager from "../preview/Manager.ts";
 import * as DocumentText from "../provider/DocumentText.ts";
+import * as ProviderRegistryMock from "../provider/testUtils/providerRegistryMock.ts";
 import * as PullRequestProviderRegistry from "../pullRequest/PullRequestProviderRegistry.ts";
 import * as PullRequestReadCache from "../pullRequest/PullRequestReadCache.ts";
 import * as PullRequestReviewGuideService from "../pullRequest/PullRequestReviewGuideService.ts";
@@ -70,6 +72,8 @@ import * as McpToolAccess from "./McpToolAccess.ts";
 import * as McpToolAccessTestkit from "./McpToolAccess.testkit.ts";
 import * as OrchestratorMcpService from "./OrchestratorMcpService.ts";
 import * as PreviewAutomationBroker from "./PreviewAutomationBroker.ts";
+import * as ClaudeArtifactHandlers from "./toolkits/artifacts/handlers.ts";
+import { ClaudeArtifactToolkit } from "./toolkits/artifacts/tools.ts";
 import * as FeedbackHandlers from "./toolkits/feedback/handlers.ts";
 import { FeedbackToolkit } from "./toolkits/feedback/tools.ts";
 import { OrchestratorToolkit } from "./toolkits/orchestrator/tools.ts";
@@ -725,6 +729,39 @@ it.effect("keeps the snapshot text under the agent's output ceiling", () =>
   ).pipe(Effect.provide(layerTest)),
 );
 
+const postStatelessMcp = (
+  httpClient: HttpClient.HttpClient,
+  method: string,
+  params: Record<string, unknown> = {},
+  clientCapabilities: object = {},
+) =>
+  httpClient
+    .post("/mcp", {
+      headers: {
+        accept: "application/json, text/event-stream",
+        "mcp-method": method,
+        "mcp-protocol-version": "2026-07-28",
+        ...(typeof params.name === "string" ? { "mcp-name": params.name } : {}),
+      },
+      body: HttpBody.text(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method,
+          params: {
+            ...params,
+            _meta: {
+              "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+              "io.modelcontextprotocol/clientCapabilities": clientCapabilities,
+              "io.modelcontextprotocol/clientInfo": { name: "mcp-test", version: "1.0.0" },
+            },
+          },
+        }),
+        "application/json",
+      ),
+    })
+    .pipe(Effect.flatMap((response) => response.json));
+
 it.effect(
   "a tool asks a sessionless client for approval and reads the answer on the next call",
   () =>
@@ -775,37 +812,14 @@ it.effect(
           HttpClient.mapRequest(HttpClientRequest.bearerToken(token)),
         );
         const call = (clientCapabilities: object, continuation: object = {}) =>
-          httpClient
-            .post("/mcp", {
-              headers: {
-                accept: "application/json, text/event-stream",
-                "mcp-method": "tools/call",
-                "mcp-name": "ask",
-                "mcp-protocol-version": "2026-07-28",
-              },
-              body: HttpBody.text(
-                JSON.stringify({
-                  jsonrpc: "2.0",
-                  id: 1,
-                  method: "tools/call",
-                  params: {
-                    name: "ask",
-                    arguments: {},
-                    ...continuation,
-                    _meta: {
-                      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
-                      "io.modelcontextprotocol/clientCapabilities": clientCapabilities,
-                      "io.modelcontextprotocol/clientInfo": { name: "mcp-test", version: "1.0.0" },
-                    },
-                  },
-                }),
-                "application/json",
-              ),
-            })
-            .pipe(
-              Effect.flatMap((response) => response.json),
-              Effect.map((body) => (body as { readonly result: Record<string, unknown> }).result),
-            );
+          postStatelessMcp(
+            httpClient,
+            "tools/call",
+            { name: "ask", arguments: {}, ...continuation },
+            clientCapabilities,
+          ).pipe(
+            Effect.map((body) => (body as { readonly result: Record<string, unknown> }).result),
+          );
         const canAsk = { elicitation: { form: {} } };
 
         const asked = yield* call(canAsk);
@@ -1465,6 +1479,94 @@ it.effect("offers agent feedback tools only while the setting is on, to every cl
           error: { code: -32602, message: "Tool 't3_feedback' not found" },
         });
       }
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect("offers Claude artifact tools only while Labs has Claude Artifacts on", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const registryContext = yield* Layer.build(layerSessionRegistry);
+      const registry = Context.get(registryContext, McpSessionRegistry.McpSessionRegistry);
+      const supportContext = yield* Layer.build(
+        McpToolkitSupport.makeMcpTestBaseLayer({
+          prefix: "t3-mcp-artifacts-",
+          name: "t3-mcp-artifacts",
+          environmentDescriptor,
+          providerRegistry: ProviderRegistryMock.layer([
+            {
+              instanceId: ProviderInstanceId.make("claude"),
+              driver: ProviderDriverKind.make("claudeAgent"),
+              enabled: true,
+              installed: true,
+              version: "1.0.0",
+              status: "ready",
+              auth: { status: "authenticated" },
+              checkedAt: "2026-01-01T00:00:00.000Z",
+              models: [],
+              slashCommands: [],
+              skills: [],
+              browsesArtifacts: true,
+            },
+          ]),
+        }),
+      );
+      const settings = Context.get(supportContext, ServerSettings.ServerSettingsService);
+      const tid = ThreadId.make("thread-artifacts");
+      yield* seedThread(
+        Context.get(supportContext, EventSink.EventSinkV2),
+        tid,
+        ProjectId.make("project-artifacts"),
+      );
+      const issued = yield* registry.issue({
+        threadId: tid,
+        providerInstanceId: ProviderInstanceId.make("codex"),
+        capabilities: new Set(["orchestration"]),
+      });
+      const serverLayer = McpHttpServer.layerMcpTransport(
+        McpHttpServer.toolkitRegistration(ClaudeArtifactToolkit, ClaudeArtifactHandlers.layer),
+      ).pipe(
+        Layer.provide(layerLiveThreadShell),
+        Layer.provide(Layer.succeedContext(supportContext)),
+        Layer.provide(Layer.succeedContext(registryContext)),
+      );
+      yield* HttpRouter.serve(serverLayer, { disableListenLog: true, disableLogger: true }).pipe(
+        Layer.build,
+      );
+      const httpClient = (yield* HttpClient.HttpClient).pipe(
+        HttpClient.mapRequest(
+          HttpClientRequest.bearerToken(issued.config.authorizationHeader.slice("Bearer ".length)),
+        ),
+      );
+      const listed = postStatelessMcp(httpClient, "tools/list").pipe(
+        Effect.map((body) =>
+          (body as { result: { tools: ReadonlyArray<{ name: string }> } }).result.tools.map(
+            (tool) => tool.name,
+          ),
+        ),
+      );
+      const read = postStatelessMcp(httpClient, "tools/call", {
+        name: "t3_claude_artifact_read",
+        arguments: { artifact: "a1" },
+      });
+
+      expect(yield* listed).toEqual([]);
+      expect(yield* read).toMatchObject({
+        error: { message: "Tool 't3_claude_artifact_read' not found" },
+      });
+
+      yield* settings.updateSettings({ claudeArtifactsEnabled: true });
+      expect(yield* listed).toEqual(["t3_claude_artifact_read", "t3_claude_artifact_edit"]);
+      // On, the call reaches the handler, which refuses an artifact the user never attached.
+      expect(yield* read).toMatchObject({
+        result: {
+          isError: true,
+          content: [{ text: expect.stringContaining("attached to this thread") }],
+        },
+      });
+
+      yield* settings.updateSettings({ claudeArtifactsEnabled: false });
+      expect(yield* listed).toEqual([]);
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );

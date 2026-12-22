@@ -684,6 +684,13 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("beta mcp server gateway sign in oauth token claude codex connector proxy")],
   },
   {
+    id: "claude-artifacts-beta",
+    title: msg("Claude Artifacts"),
+    to: "/settings/labs",
+    scope: "environment-defaults",
+    searchTerms: [msg("beta claude artifacts pages documents right panel add to chat agents")],
+  },
+  {
     id: "simlock-hosts",
     title: msg("Simlock device hosts (alpha)"),
     to: "/settings/labs",

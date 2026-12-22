@@ -179,6 +179,37 @@ export const actsAsCaller = <P, A, E, R>(
     undefined,
   );
 
+export type LocalThreadCaller = Caller & { readonly caller: NonNullable<Caller["caller"]> };
+
+// Local user threads only (no outside or linked callers); passes `check` for post-wait rechecks.
+export const actsAsLocalThread = <P, A, E, R>(
+  what: string,
+  handle: (
+    params: P,
+    caller: LocalThreadCaller,
+    check: Effect.Effect<LocalThreadCaller, OrchestratorMcpFailure, CheckServices>,
+  ) => Effect.Effect<A, E, R>,
+) => {
+  const check = requireThreadCaller.pipe(
+    Effect.andThen(loadCaller()),
+    Effect.tap(assertLiveCaller),
+    Effect.flatMap((caller) =>
+      caller.caller === undefined || caller.caller.linkOrigin !== undefined
+        ? Effect.fail(
+            new OrchestratorMcpFailure({
+              code: "capability_denied",
+              message: `Only a thread this environment's own user started can ${what}.`,
+            }),
+          )
+        : Effect.succeed({ ...caller, caller: caller.caller }),
+    ),
+  );
+  return declare(
+    (params: P) => check.pipe(Effect.flatMap((c) => handle(params, c, check))),
+    undefined,
+  );
+};
+
 /**
  * Changes something that belongs to no thread, such as a pending upload or a
  * scheduled task. Work a linked environment started may not: none of it
@@ -452,6 +483,7 @@ const linksUnavailable = new OrchestratorMcpFailure({
 const THREAD_ONLY = new Set<unknown>([
   McpInvocationContext.hiddenFromOutsideClients,
   McpInvocationContext.hiddenWithoutBackgroundWait,
+  McpInvocationContext.hiddenWithoutClaudeArtifacts,
 ]);
 
 /**

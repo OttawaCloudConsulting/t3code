@@ -1642,6 +1642,17 @@ export function createServerEnvironmentAtoms<R, E>(
       tag: WS_METHODS.serverGetProviderRuntimeModeLimits,
       staleTimeMs: 5_000,
     }),
+    // Each read starts or reuses a provider process on the server, so a reopened panel reuses it.
+    providerArtifacts: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:provider-artifacts",
+      tag: WS_METHODS.providerListArtifacts,
+      staleTimeMs: 60_000,
+    }),
+    providerArtifact: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:provider-artifact",
+      tag: WS_METHODS.providerReadArtifact,
+      staleTimeMs: 60_000,
+    }),
     traceDiagnostics: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:server:trace-diagnostics",
       tag: WS_METHODS.serverGetTraceDiagnostics,

@@ -994,6 +994,7 @@ describe("snapshotComposerSend", () => {
     reviewComments: [],
     threadContexts: [],
     environmentContexts: [],
+    artifactContexts: [],
     replyTo: null,
   });
 

@@ -13,6 +13,7 @@ import {
   COMPOSER_CONTEXT_TERMINAL_TEXT_MAX_CHARS,
 } from "@t3tools/contracts";
 import type {
+  ArtifactContextRecord,
   ChatFileAttachment,
   ChatImageAttachment,
   ComposerContextId,
@@ -66,6 +67,7 @@ import {
   normalizeTerminalContextText,
   type TerminalContextDraft,
 } from "./terminalContext";
+import type { ArtifactSelection } from "~/rightPanelStore";
 import type { ReviewCommentContext } from "~/reviewCommentContext";
 import type { MessageResolver } from "~/i18n/messages";
 import { voiceMessageDuration } from "@t3tools/shared/speech";
@@ -436,6 +438,25 @@ export function environmentContextReference(
   return { kind: "environment", contextId: record.contextId, label: record.label };
 }
 
+/** One record per artifact: attaching the same artifact twice reuses the chip. */
+export function artifactContextRecord(selection: ArtifactSelection): ArtifactContextRecord {
+  const label = sanitizeComposerContextLabel(selection.title, "artifact");
+  return {
+    version: 1,
+    kind: "artifact",
+    contextId: toKindScopedComposerContextId(
+      "artifact",
+      `${selection.instanceId}_${selection.artifactId}`,
+    ),
+    label,
+    instanceId: selection.instanceId,
+    artifactId: selection.artifactId,
+    title: label,
+    url: selection.url,
+    ...(selection.external ? { external: true } : {}),
+  };
+}
+
 export function terminalContextRecord(context: TerminalContextDraft): TerminalContextRecord {
   return {
     version: 1,
@@ -632,6 +653,7 @@ export function buildMessageContext(input: {
   previewAnnotations: ReadonlyArray<PreviewAnnotationPayload>;
   threadContexts?: ReadonlyArray<ThreadContextRecord>;
   environmentContexts?: ReadonlyArray<EnvironmentContextRecord>;
+  artifactContexts?: ReadonlyArray<ArtifactContextRecord>;
   replyTo?: ResponseContextRecord | null;
   attachments?: ReadonlyArray<BoundComposerAttachment>;
 }): OrchestrationMessageContext | undefined {
@@ -645,6 +667,7 @@ export function buildMessageContext(input: {
     ...input.reviewComments.map(reviewCommentContextRecord),
     ...(input.threadContexts ?? []),
     ...(input.environmentContexts ?? []),
+    ...(input.artifactContexts ?? []),
     ...(input.replyTo ? [input.replyTo] : []),
     ...input.previewAnnotations.map((annotation) =>
       previewAnnotationContextRecord(annotation, {

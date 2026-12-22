@@ -278,6 +278,7 @@ describe("citation comment voice persistence across thread switches", () => {
     expandVideo: () => {},
     openFile: () => {},
     openMention: () => {},
+    openArtifact: () => {},
     openPullRequest: () => {},
   };
 

@@ -21,7 +21,7 @@ import {
 } from "./runtimeModeConfig";
 import { isLocalEnvironmentDisabled } from "../../localEnvironment";
 import { usePrimaryEnvironmentId } from "../../state/environments";
-import { useRightPanelStore } from "~/rightPanelStore";
+import { type ArtifactSelection, useRightPanelStore } from "~/rightPanelStore";
 import {
   importPastedComposerText,
   type PastedComposerClipboard,
@@ -49,6 +49,7 @@ import type {
   PreviewAnnotationPayload,
   ThreadContextRecord,
   EnvironmentContextRecord,
+  ArtifactContextRecord,
   ResolvedKeybindingsConfig,
   RuntimeMode,
   RuntimeRequestId,
@@ -256,6 +257,7 @@ import {
   terminalContextReference,
   terminalContextRecord,
   threadContextReference,
+  artifactContextRecord,
   environmentContextReference,
 } from "~/lib/composerContextRecords";
 import { rememberCopiedComposerAttachments } from "~/lib/copiedComposerAttachments";
@@ -487,6 +489,7 @@ export interface ChatComposerHandle {
     detectTrigger?: boolean;
   }) => void;
   addTerminalContext: (selection: TerminalContextSelection) => void;
+  addArtifactContext: (selection: ArtifactSelection) => boolean;
   getSendContext: () => {
     answeringPendingUserInput: boolean;
     prompt: string;
@@ -497,6 +500,7 @@ export interface ChatComposerHandle {
     reviewComments: ReviewCommentContext[];
     threadContexts: ThreadContextRecord[];
     environmentContexts: EnvironmentContextRecord[];
+    artifactContexts: ArtifactContextRecord[];
     selectedPromptEffort: string | null;
     selectedModelSelection: ModelSelection;
     multipleModelSelections: ReadonlyArray<ModelSelection> | null;
@@ -981,6 +985,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const composerReviewComments = composerDraft.reviewComments;
   const composerThreadContexts = attachmentDraft.threadContexts;
   const composerEnvironmentContexts = composerDraft.environmentContexts;
+  const composerArtifactContexts = composerDraft.artifactContexts;
   const {
     pendingSnapShotAnimations,
     pendingSnapShotIds,
@@ -1050,6 +1055,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         }
       : {}),
     openMention: (path: string) => useRightPanelStore.getState().openFile(routeThreadRef, path),
+    openArtifact: (selected: ArtifactSelection) =>
+      useRightPanelStore.getState().openArtifact(routeThreadRef, selected),
     expandVideo: (fileId: string) => {
       const file = composerFiles.find((candidate) => candidate.id === fileId);
       if (file && isVideoAttachment(file)) {
@@ -1090,6 +1097,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     previewAnnotations: composerPreviewAnnotations,
     threadContexts: composerThreadContexts,
     environmentContexts: composerEnvironmentContexts,
+    artifactContexts: composerArtifactContexts,
     images: composerImages,
     files: composerFiles,
     existingAttachments: activeEditingQueuedAttachments ?? undefined,
@@ -1550,7 +1558,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       composerPreviewAnnotations.length +
       composerReviewComments.length +
       composerThreadContexts.length +
-      composerEnvironmentContexts.length,
+      composerEnvironmentContexts.length +
+      composerArtifactContexts.length,
   });
   const composerTriggerKind = composerTrigger?.kind ?? null;
   const slashCommandAtPromptStart =
@@ -1748,6 +1757,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const setComposerDraftEnvironmentContexts = useComposerDraftStore(
     (store) => store.setEnvironmentContexts,
   );
+  const setComposerDraftArtifactContexts = useComposerDraftStore(
+    (store) => store.setArtifactContexts,
+  );
   const buildContextClipboardFragment = (contextIds: ReadonlyArray<string>): string | null => {
     const wanted = new Set(contextIds);
     const copiedFiles = new Map<string, File>();
@@ -1765,6 +1777,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         .map(terminalContextRecord),
       ...composerThreadContexts.filter((record) => wanted.has(record.contextId)),
       ...composerEnvironmentContexts.filter((record) => wanted.has(record.contextId)),
+      ...composerArtifactContexts.filter((record) => wanted.has(record.contextId)),
       ...composerReviewComments
         .filter((c) => wanted.has(reviewCommentContextId(c.id)))
         .map(reviewCommentContextRecord),
@@ -2181,6 +2194,22 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       restoredEnvironments.length > 0
     ) {
       setComposerDraftEnvironmentContexts(composerDraftTarget, nextEnvironments);
+    }
+
+    const liveArtifactIds = new Set<string>(composerArtifactContexts.map((r) => r.contextId));
+    const restoredArtifacts = [...referenced].flatMap((id) => {
+      const record = liveArtifactIds.has(id) ? undefined : retained.artifacts.get(id);
+      return record ? [record] : [];
+    });
+    const nextArtifacts = [
+      ...composerArtifactContexts.filter((r) => referenced.has(r.contextId)),
+      ...restoredArtifacts,
+    ];
+    for (const r of composerArtifactContexts) {
+      if (!referenced.has(r.contextId)) retained.artifacts.set(r.contextId, r);
+    }
+    if (nextArtifacts.length !== composerArtifactContexts.length || restoredArtifacts.length > 0) {
+      setComposerDraftArtifactContexts(composerDraftTarget, nextArtifacts);
     }
 
     for (const comment of composerReviewComments) {
@@ -3030,6 +3059,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                       reviewComments: latestDraft.reviewComments,
                       threadContexts: latestDraft.threadContexts,
                       environmentContexts: latestDraft.environmentContexts,
+                      artifactContexts: latestDraft.artifactContexts,
                     }
                   : {}),
                 prompt: transcribedText,
@@ -3314,6 +3344,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       setComposerDraftPrompt,
       setComposerDraftThreadContexts,
       setComposerDraftEnvironmentContexts,
+      setComposerDraftArtifactContexts,
       setComposerCursor,
       setComposerTrigger,
       setComposerHighlightedItemId,
@@ -3488,7 +3519,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     composerPreviewAnnotations.length === 0 &&
     composerReviewComments.length === 0 &&
     composerThreadContexts.length === 0 &&
-    composerEnvironmentContexts.length === 0;
+    composerEnvironmentContexts.length === 0 &&
+    composerArtifactContexts.length === 0;
   const codexFeedbackOffered = selectedProvider === "codex" && multipleModelSelections === null;
   const commandRunsLocally = composerRunsDraftLocally({
     text: prompt,
@@ -4790,6 +4822,15 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           composerEditorRef.current?.focusAt(nextCollapsedCursor);
         });
       },
+      addArtifactContext: (selection) => {
+        if (speechInput.freezesEditor || pendingUserInputs.length > 0 || projectSelectionRequired)
+          return false;
+        setComposerDraftArtifactContexts(composerDraftTarget, [artifactContextRecord(selection)], {
+          merge: true,
+        });
+        focusComposer();
+        return true;
+      },
       getSendContext: () => ({
         answeringPendingUserInput: activePendingProgress !== null,
         shownPendingApprovalIds: pendingApprovals
@@ -4803,6 +4844,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         reviewComments: composerReviewComments,
         threadContexts: composerThreadContexts,
         environmentContexts: composerEnvironmentContexts,
+        artifactContexts: composerArtifactContexts,
         selectedPromptEffort,
         selectedModelSelection,
         multipleModelSelections:
@@ -4872,6 +4914,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       composerTerminalContexts,
       insertComposerDraftTerminalContext,
       setComposerDraftReplyTo,
+      setComposerDraftArtifactContexts,
       insertComposerTextStable,
       insertComposerTextAtEndStable,
       promptRef,
@@ -4882,6 +4925,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       composerReviewComments,
       composerThreadContexts,
       composerEnvironmentContexts,
+      composerArtifactContexts,
       focusComposer,
       environmentId,
       primaryEnvironmentId,

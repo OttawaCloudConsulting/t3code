@@ -72,6 +72,15 @@ const accepted = Effect.fnUntraced(function* (id: string | undefined, state?: st
     : ("unconfirmed" as const);
 });
 
+// Without a provider that shows T3 approvals, an "accept" proves nothing, so consent tools refuse.
+export const approvalsShown = threadRequests.pipe(
+  Effect.flatMap((requests) =>
+    requests === undefined
+      ? Effect.succeed(false)
+      : requests.sessions.areApprovalRequestsShown(requests.thread.providerInstanceId),
+  ),
+);
+
 /**
  * The reply this call brings to `key`, with the `state` of the request it answers: what a
  * sessionless client sends when it calls again. A handler reads it before it does anything a

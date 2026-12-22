@@ -110,6 +110,7 @@ import {
   ProjectMutationError,
   ProviderUploadFeedbackError,
   ProviderSetupError,
+  type ProviderInstanceId,
   RelayClientInstallFailedError,
   type RelayClientInstallProgressEvent,
   type CompactServerConfig,
@@ -121,6 +122,7 @@ import {
   type ServerLifecycleStreamEvent,
   type ServerProvider,
   type ServerSettings as ContractServerSettings,
+  type ServerSettingsError,
   compactProviderModelCapabilities,
   diffServerSettingsWire,
   encodeSparseServerSettings,
@@ -247,6 +249,8 @@ import * as NpmRelease from "./cloud/npmRelease.ts";
 import * as RelayTracing from "./cloud/relayTracing.ts";
 import * as ServerLifecycleEvents from "./serverLifecycleEvents.ts";
 import * as ServerRuntimeStartup from "./serverRuntimeStartup.ts";
+import type { ProviderInstance } from "@t3tools/provider-core/server/driver";
+import type { ProviderDriverError } from "@t3tools/provider-core/server/errors";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import * as ManagedProviders from "./policy/managedProviders.ts";
@@ -2204,6 +2208,51 @@ export const resolveSearchThreadInput = Effect.fn("ws.orchestrationV2.resolveSea
   },
 );
 
+// Labs is read before the instance, so the provider's helper process never starts while it is off.
+export const makeProviderArtifacts = (deps: {
+  readonly getSettings: Effect.Effect<
+    Pick<ContractServerSettings, "claudeArtifactsEnabled">,
+    ServerSettingsError
+  >;
+  readonly getInstance: (
+    instanceId: ProviderInstanceId,
+  ) => Effect.Effect<Pick<ProviderInstance, "enabled" | "artifacts"> | undefined>;
+}) =>
+  /* Request instrumentation already owns the span; keep this helper in that context. */
+  Effect.fnUntraced(function* <A>(
+    instanceId: ProviderInstanceId,
+    operation: "list-artifacts" | "read-artifact",
+    run: (
+      artifacts: NonNullable<ProviderInstance["artifacts"]>,
+    ) => Effect.Effect<A, ProviderDriverError>,
+  ) {
+    const settings = yield* deps.getSettings.pipe(Effect.orElseSucceed(() => undefined));
+    if (!settings?.claudeArtifactsEnabled) {
+      return yield* new ProviderSetupError({
+        instanceId,
+        operation,
+        detail: "Claude Artifacts is off on this machine. Turn it on in Settings → Labs.",
+      });
+    }
+    const instance = yield* deps.getInstance(instanceId);
+    if (!instance?.enabled || !instance.artifacts) {
+      return yield* new ProviderSetupError({
+        instanceId,
+        operation,
+        detail: !instance
+          ? "Provider instance not found."
+          : instance.enabled
+            ? "This provider has no artifacts."
+            : "This provider is disabled.",
+      });
+    }
+    return yield* run(instance.artifacts).pipe(
+      Effect.mapError(
+        (cause) => new ProviderSetupError({ instanceId, operation, detail: cause.detail, cause }),
+      ),
+    );
+  });
+
 export const refreshGitStatus = (
   vcsStatusBroadcaster: Pick<VcsStatusBroadcaster.VcsStatusBroadcaster["Service"], "refreshStatus">,
   cwd: string,
@@ -3468,6 +3517,10 @@ const layerWsRpc = (
         const workspaceFileSystem = yield* WorkspaceFileSystem.WorkspaceFileSystem;
         const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
         const usageLimitSources = yield* UsageLimitSources.UsageLimitSources;
+        const providerArtifacts = makeProviderArtifacts({
+          getSettings: serverSettings.getSettings,
+          getInstance: providerInstances.getInstance,
+        });
         const sourceControlDiscovery = yield* SourceControlDiscovery.SourceControlDiscovery;
         const secretCheck = yield* SecretCheck.SecretCheck;
         const otlpEndpointCheck = yield* OtlpEndpointCheck.OtlpEndpointCheck;
@@ -4253,6 +4306,12 @@ const layerWsRpc = (
               );
               return { outcome };
             }),
+          [WS_METHODS.providerListArtifacts]: (input) =>
+            providerArtifacts(input.instanceId, "list-artifacts", (artifacts) => artifacts.list),
+          [WS_METHODS.providerReadArtifact]: (input) =>
+            providerArtifacts(input.instanceId, "read-artifact", (artifacts) =>
+              artifacts.read(input.artifactId),
+            ),
           [WS_METHODS.providerAuthStart]: (input) => providerAuth.start(input, currentSessionId),
           [WS_METHODS.providerAuthRespond]: (input) =>
             Effect.annotateCurrentSpan({ instanceId: input.instanceId }).pipe(

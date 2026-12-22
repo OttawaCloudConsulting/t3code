@@ -9,6 +9,7 @@ import {
   type ProviderInteractionMode,
   type OrchestrationV2LinkedSender,
   type RuntimeMode,
+  type ServerProvider,
   type ThreadId,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
@@ -182,6 +183,8 @@ export interface McpInvocationScope {
   readonly origin?: string | undefined;
   /** False when the calling thread's project is on no forge T3 reads; `/mcp` reads it per request. */
   readonly forge?: boolean;
+  /** True while Labs → Claude Artifacts is on here and this thread is offered T3's artifact tools. */
+  readonly claudeArtifacts?: boolean;
   /** Set from `t3-tool-exposure` when an ACP client defers optional T3 MCP tools. */
   readonly toolExposure?: McpToolExposureMode | undefined;
 }
@@ -284,6 +287,27 @@ export const hiddenUnlessWorkflowEvents = (): boolean => {
   const fiber = Fiber.getCurrent();
   const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
   return scope !== undefined && scope.thread === undefined && scope.workflows === true;
+};
+
+// The Claude accounts T3's artifact tools reach from a thread; undefined where Claude's own serve it.
+export function claudeArtifactAccounts(
+  providers: ReadonlyArray<
+    Pick<ServerProvider, "instanceId" | "enabled" | "browsesArtifacts" | "nativeArtifactTools">
+  >,
+  threadInstanceId: ProviderInstanceId | undefined,
+) {
+  const browsing = providers.filter((p) => p.enabled && p.browsesArtifacts === true);
+  const own = browsing.find((p) => p.instanceId === threadInstanceId);
+  if (own?.nativeArtifactTools === true) return undefined;
+  const ids = browsing.map((p) => p.instanceId);
+  return { ids, preferred: own?.instanceId ?? (ids.length === 1 ? ids[0] : undefined) };
+}
+
+// Discovery only; the artifact tool handlers enforce these checks again.
+export const hiddenWithoutClaudeArtifacts = (): boolean => {
+  const fiber = Fiber.getCurrent();
+  const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
+  return scope?.thread !== undefined && scope.claudeArtifacts === true;
 };
 
 /** `McpSchema.EnabledWhen` for tools that act on the thread's forge, hidden where it has none. */
