@@ -6,6 +6,8 @@ import { useClientSettings, useClientSettingsHydrated } from "./useSettings";
 // Scan each chip separately so a recording's 1:07 and the next $ don't form a price.
 const composerChip = '.composer-tiptap [contenteditable="false"]';
 const textBlock = `p, .line, [data-line], li, td, th, h1, h2, h3, h4, h5, h6, blockquote, ${composerChip}`;
+// Not [contenteditable]: dictation makes the composer read-only, and the mask must not change then.
+const editor = ".ProseMirror";
 
 function inlineText(root: Node) {
   const block = isElementOfAnyWindow(root) && root.matches(textBlock);
@@ -55,8 +57,12 @@ export function maskBroadcastText(doc: Document) {
   const sheet = new view.CSSStyleSheet();
   sheet.replaceSync(broadcastCss);
   const observers = new Map<Document | ShadowRoot, MutationObserver>();
-  type MaskedRange = { range: StaticRange; owner: Element | null };
+  type MaskedRange = { range?: StaticRange; owner: Element | null };
   const ranges = new Map<Node, MaskedRange[]>();
+  // An editor redraws an element whose attributes change, and the redraw is masked again. Only its
+  // root may change, so the root is marked while this count of masked parts is above zero.
+  const maskedEditors = new Map<Element, number>();
+  const editorMarker = mask ? "data-broadcast-highlight" : "data-broadcast-mask";
 
   // Rich text and syntax highlighting can split a single credential across inline spans.
   const dirty = new Set<Node>();
@@ -68,10 +74,24 @@ export function maskBroadcastText(doc: Document) {
 
   function clearRanges(root: Node) {
     for (const { range, owner } of ranges.get(root) ?? []) {
-      mask?.delete(range);
-      owner?.removeAttribute("data-broadcast-highlight");
+      if (range) mask?.delete(range);
+      if (!owner) continue;
+      const count = maskedEditors.get(owner);
+      if (count === undefined) owner.removeAttribute("data-broadcast-highlight");
+      else maskedEditors.set(owner, count - 1);
     }
     ranges.delete(root);
+  }
+
+  function addToEditor(host: Element) {
+    maskedEditors.set(host, (maskedEditors.get(host) ?? 0) + 1);
+  }
+
+  function markEditors() {
+    for (const [host, count] of maskedEditors) {
+      host.toggleAttribute(editorMarker, count > 0);
+      if (count === 0) maskedEditors.delete(host);
+    }
   }
 
   function flush() {
@@ -81,7 +101,14 @@ export function maskBroadcastText(doc: Document) {
       const { text, parts } = inlineText(root);
       if (!mask) {
         if (isElementOfAnyWindow(root) && !root.matches("input, textarea")) {
-          root.toggleAttribute("data-broadcast-mask", text.search(sensitive) >= 0);
+          const matched = text.search(sensitive) >= 0;
+          const host = matched ? root.closest(editor) : null;
+          if (host) {
+            addToEditor(host);
+            ranges.set(root, [{ owner: host }]);
+          } else if (!maskedEditors.has(root)) {
+            root.toggleAttribute("data-broadcast-mask", matched);
+          }
         }
         continue;
       }
@@ -102,15 +129,24 @@ export function maskBroadcastText(doc: Document) {
             mask.add(range);
             const owner =
               part.node.parentElement ?? (isShadowRootOfAnyWindow(root) ? root.host : null);
-            owner?.toggleAttribute("data-broadcast-highlight", true);
             painted.push({ range, owner });
           }
           if (part.end >= end) break;
           index++;
         }
       }
-      if (painted.length) ranges.set(root, painted);
+      if (!painted.length) continue;
+      const host = isElementOfAnyWindow(root) ? root.closest(editor) : null;
+      for (const part of painted) {
+        // Chips and code block headers are not editable, and the editor ignores changes in them.
+        if (host && part.owner?.closest(`${editor}, [contenteditable="false"]`) === host) {
+          part.owner = host;
+          addToEditor(host);
+        } else part.owner?.toggleAttribute("data-broadcast-highlight", true);
+      }
+      ranges.set(root, painted);
     }
+    markEditors();
     dirty.clear();
   }
 
@@ -192,6 +228,7 @@ export function maskBroadcastText(doc: Document) {
   return () => {
     for (const root of observers.keys()) disconnect(root);
     for (const root of ranges.keys()) clearRanges(root);
+    markEditors();
     registry?.delete("broadcast");
   };
 }
