@@ -1,4 +1,18 @@
+import "~/index.css";
+
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ComponentProps, ReactNode } from "react";
 import { expect, it, vi } from "vite-plus/test";
+
+import { render } from "../../test/render";
+import { FileReadResult } from "../components/chat/FileReadResult";
+import { FileSearchResults } from "../components/chat/FileSearchResults";
+import { ShellCommandBlock } from "../components/chat/ShellCommandBlock";
+import { SnapShotAccessibilityData } from "../components/chat/SnapShotAttachmentDetails";
+import { V2ItemInspector } from "../components/chat/V2ItemInspector";
+import { HighlightedSearchLine } from "../components/search/HighlightedSearchLine";
+import { ThreadSearchMatchExcerpt } from "../components/ThreadSearchMatch";
+import { MiddleTruncate } from "../components/ui/middle-truncate";
 import { maskBroadcastText } from "./useBroadcastMode";
 
 it("keeps composer chip labels separate from the prompt when masking prices", async () => {
@@ -91,4 +105,109 @@ it("masks pasted and streamed credentials without editing the underlying message
   await expectMasked("192.0.2.1");
   preview.remove();
   await expectMasked();
+});
+
+// regression: syntax colors, search matches and truncation split a secret into elements, and each was
+// checked alone
+it.each<{ name: string; ui: ReactNode; split: string; masked: string }>([
+  {
+    name: "a command",
+    ui: <ShellCommandBlock command="export API_KEY=abcdef123">{null}</ShellCommandBlock>,
+    split: "[style*=color]",
+    masked: "API_KEY=abcdef123",
+  },
+  {
+    name: "a file the agent read",
+    ui: (
+      <FileReadResult
+        excerpt={{ path: "deploy.sh", startLine: 1, lines: ["export API_KEY=abcdef123", "ls"] }}
+        workspaceRoot={undefined}
+      />
+    ),
+    split: "code [style*=color]",
+    masked: "API_KEY=abcdef123",
+  },
+  {
+    name: "a tool's JSON",
+    ui: (
+      <V2ItemInspector
+        environmentId={EnvironmentId.make("local")}
+        projectedItem={
+          {
+            item: {
+              type: "dynamic_tool",
+              status: "completed",
+              input: { config: { apiKey: "abcdef123" } },
+            },
+          } as unknown as ComponentProps<typeof V2ItemInspector>["projectedItem"]
+        }
+      />
+    ),
+    split: "[style*=color]",
+    masked: 'apiKey":"abcdef123',
+  },
+  {
+    name: "an attachment's JSON",
+    ui: (
+      <SnapShotAccessibilityData details={{ format: "json", content: '{"apiKey": "abcdef123"}' }} />
+    ),
+    split: "[style*=color]",
+    masked: 'apiKey": "abcdef123',
+  },
+  {
+    name: "a line the agent found",
+    ui: (
+      <FileSearchResults
+        pattern="API_KEY"
+        workspaceRoot={undefined}
+        results={[{ fileName: ".env", line: 1, preview: "API_KEY=abcdef123" }]}
+      />
+    ),
+    split: "mark",
+    masked: "API_KEY=abcdef123",
+  },
+  {
+    name: "a project search result",
+    ui: (
+      <HighlightedSearchLine
+        match={{
+          path: "a.sh",
+          lineNumber: 1,
+          lineContent: "export API_KEY=abcdef123",
+          matchRanges: [{ start: 7, end: 14 }],
+        }}
+        path="a.sh"
+        theme="light"
+      />
+    ),
+    split: "[style*=color]",
+    masked: "API_KEY=abcdef123",
+  },
+  {
+    name: "a thread search excerpt",
+    ui: (
+      <ThreadSearchMatchExcerpt
+        match={{ source: "user", snippet: "Mail demo@example.org", query: "demo" }}
+      />
+    ),
+    split: "mark",
+    masked: "demo@example.org",
+  },
+  {
+    name: "a shortened name",
+    ui: <MiddleTruncate value="contact-demo@my-company.org" />,
+    split: "span > span + span",
+    masked: "contact-demo@my-company.org",
+  },
+])("masks a secret split across elements in $name", async ({ ui, split, masked }) => {
+  const stop = maskBroadcastText(document);
+  using _mask = { [Symbol.dispose]: () => stop?.() };
+  await using screen = await render(ui);
+  await vi.waitFor(() => expect(screen.container.querySelector(split)).not.toBeNull());
+  await vi.waitFor(() => {
+    const ranges = Array.from(CSS.highlights.get("broadcast") ?? [], (range) =>
+      range.startContainer.textContent?.slice(range.startOffset, range.endOffset),
+    );
+    expect(ranges.join("")).toBe(masked);
+  });
 });

@@ -7,7 +7,8 @@ import { useClientSettings, useClientSettingsHydrated } from "./useSettings";
 const composerChip = '.composer-tiptap [contenteditable="false"]';
 // The editor draws a code block's text in this element, then moves it into the <pre>.
 const composerCode = ".composer-tiptap [data-node-view-content-react]";
-const textBlock = `p, .line, [data-line], li, td, th, h1, h2, h3, h4, h5, h6, blockquote, ${composerCode}, ${composerChip}`;
+// [data-broadcast-text] marks one text that is split into elements, such as syntax colors.
+const textBlock = `p, .line, [data-line], li, td, th, h1, h2, h3, h4, h5, h6, blockquote, [data-broadcast-text], ${composerCode}, ${composerChip}`;
 // Not [contenteditable]: dictation makes the composer read-only, and the mask must not change then.
 const editor = ".ProseMirror";
 
