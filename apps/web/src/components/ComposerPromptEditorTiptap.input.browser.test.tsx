@@ -1522,6 +1522,12 @@ describe.each([true, false])("Broadcast mode (CSS highlights: %s)", (highlights)
   it.each([
     { name: "pasted", text: "127.0.0.1\nServer", masked: "127.0.0.1" },
     { name: "reopened", text: "Mail demo@example.org", masked: "demo@example.org" },
+    // regression: syntax colors split the secret into spans, and each was checked alone
+    {
+      name: "colored code",
+      text: "```sh\nexport API_KEY=abcdef123\necho done\n```",
+      masked: "API_KEY=abcdef123",
+    },
   ])("masks a $name draft once", async ({ name, text, masked }) => {
     const reopened = name === "reopened";
     using _highlights = highlights ? undefined : vi.spyOn(CSS, "highlights", "get");
@@ -1555,14 +1561,17 @@ describe.each([true, false])("Broadcast mode (CSS highlights: %s)", (highlights)
       });
     }
 
+    const { dom } = editor.view;
+    if (name === "colored code") {
+      await vi.waitFor(() => expect(dom.querySelector("code [style*=color]")).not.toBeNull());
+    }
     expect(mutations).toBeLessThan(50);
     expect(serializeEditorDoc(editor.state.doc).value).toBe(text);
-    const { dom } = editor.view;
     if (highlights) {
       const ranges = Array.from(CSS.highlights.get("broadcast") ?? [], (range) =>
         range.startContainer.textContent?.slice(range.startOffset, range.endOffset),
       );
-      expect(ranges).toEqual([masked]);
+      expect(ranges.join("")).toBe(masked);
     } else {
       expect(getComputedStyle(dom).opacity).toBe("0");
       const box = dom.getBoundingClientRect();

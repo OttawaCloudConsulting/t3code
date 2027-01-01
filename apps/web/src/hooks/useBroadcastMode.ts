@@ -5,7 +5,9 @@ import { useClientSettings, useClientSettingsHydrated } from "./useSettings";
 
 // Scan each chip separately so a recording's 1:07 and the next $ don't form a price.
 const composerChip = '.composer-tiptap [contenteditable="false"]';
-const textBlock = `p, .line, [data-line], li, td, th, h1, h2, h3, h4, h5, h6, blockquote, ${composerChip}`;
+// The editor draws a code block's text in this element, then moves it into the <pre>.
+const composerCode = ".composer-tiptap [data-node-view-content-react]";
+const textBlock = `p, .line, [data-line], li, td, th, h1, h2, h3, h4, h5, h6, blockquote, ${composerCode}, ${composerChip}`;
 // Not [contenteditable]: dictation makes the composer read-only, and the mask must not change then.
 const editor = ".ProseMirror";
 
