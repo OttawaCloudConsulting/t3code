@@ -193,26 +193,26 @@ export function createBroadcastDetector(
   );
   const names = wordPattern(words);
   if (names) patterns.push({ pattern: names, valid: undefined });
-  // Basic must preserve the original alternation order, even where it matched source code.
-  const basic = Object.values(rules).filter((rule) => rule.basic);
-  const preserve = basic.every((rule) => active.includes(rule));
-  const enabled = basic.filter(
-    (rule) => active.includes(rule) && (preserve || rule !== rules.secret),
-  );
-  function combined(includeEmail: boolean) {
-    const parts = enabled.filter((rule) => includeEmail || rule !== rules.email);
-    return parts.length
-      ? new RegExp(parts.map((rule) => rule.basic!.source).join("|"), "gi")
-      : undefined;
+  // One alternation, in this order, hides everything Broadcast mode hid before it had packs.
+  const basic = Object.values(rules).filter((rule) => rule.basic && active.includes(rule));
+  function combined(rulesToJoin: typeof basic) {
+    if (!rulesToJoin.length) return;
+    return new RegExp(rulesToJoin.map((rule) => rule.basic!.source).join("|"), "gi");
   }
-  const withEmail = combined(true);
-  const withoutEmail = combined(false);
+  const withEmail = combined(basic);
+  const withoutEmail = combined(basic.filter((rule) => rule !== rules.email));
   return (text, context) => {
     const ranges: Range[] = [];
     const legacy = text.includes("@") ? withEmail : withoutEmail;
     if (legacy) {
-      for (const match of text.matchAll(legacy))
-        ranges.push([match.index, match.index + match[0].length]);
+      // A match that spans lines must not use up the start of a match on the next line.
+      const lines = text.includes("\n") ? [text, ...text.split("\n")] : [text];
+      let offset = 0;
+      for (const [i, line] of lines.entries()) {
+        for (const match of line.matchAll(legacy))
+          ranges.push([offset + match.index, offset + match.index + match[0].length]);
+        if (i > 0) offset += line.length + 1;
+      }
     }
     for (const { pattern, valid } of patterns) {
       for (const match of text.matchAll(pattern)) {

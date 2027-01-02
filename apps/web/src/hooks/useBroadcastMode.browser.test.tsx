@@ -126,6 +126,16 @@ it.each<{ name: string; ui: ReactNode; split: string; masked: string }>([
     masked: "API_KEY=abcdef123",
   },
   {
+    name: "a command of several lines",
+    ui: (
+      <ShellCommandBlock command={"cat <<EOF\npassword:\n  abc123-def\nEOF"}>
+        {null}
+      </ShellCommandBlock>
+    ),
+    split: "[style*=color]",
+    masked: "password:\n  abc123-def",
+  },
+  {
     name: "a file the agent read",
     ui: (
       <FileReadResult

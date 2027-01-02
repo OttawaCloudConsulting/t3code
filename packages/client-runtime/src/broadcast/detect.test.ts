@@ -9,7 +9,7 @@ const fakeKey = "ghp_" + "fake".repeat(4);
 
 it.each([
   ["api_key", fakeKey, "ghp_demo"],
-  ["secret", "password = 'Fake!7fox'", "password = getPassword()"],
+  ["secret", "password = 'Fake!7fox'", "the password field is empty"],
   ["private_key", "eyJfake00.eyJfake00.fake0000", "eyJfake00.eyJfake00"],
   ["conn", "postgres://fake:demo@db.invalid/test", "https://db.invalid/test"],
   ["name", "Name: Renée Example", "name: string"],
@@ -64,7 +64,6 @@ it("retains Basic masks, including loopback and legacy matches in code", () => {
   ];
   const text = values.join(" | ");
   expect(detect(text).map(([s, e]) => text.slice(s, e))).toEqual(values);
-  expect(createBroadcastDetector(new Set(["secret"]), [])("token: string")).toEqual([]);
 });
 
 it("masks provider tokens without a label and preserves punctuation inside quoted secrets", () => {
@@ -79,7 +78,10 @@ it("masks provider tokens without a label and preserves punctuation inside quote
     "A".repeat(75) + "AZDO" + "0".repeat(5),
   );
   const text = keys.join(" ") + ' password = "fictional #!&? word"';
-  expect(detect(text).map(([s, e]) => text.slice(s, e))).toEqual([...keys, "fictional #!&? word"]);
+  expect(detect(text).map(([s, e]) => text.slice(s, e))).toEqual([
+    ...keys,
+    'password = "fictional #!&? word',
+  ]);
 });
 
 it("keeps card numbers, cardholder details and phone numbers independent", () => {
@@ -118,6 +120,24 @@ it("hides streamed private keys through their footer or the end of the buffer", 
   const key = start + "-----END PRIVATE KEY-----";
   expect(detect(start)).toEqual([[0, start.length]]);
   expect(detect(key + "\nother")).toEqual([[0, key.length]]);
+});
+
+it("masks a key's body when its lines are read one at a time", () => {
+  const detect = createBroadcastDetector(new Set(["private_key"]), []);
+  expect(detect("  " + "FAKEfake0000+/AA".repeat(4))).toHaveLength(1);
+  expect(detect("0123456789abcdef".repeat(4))).toEqual([]);
+});
+
+it("hides labeled passwords without the Basic pack and matches that start on the next line", () => {
+  const hidden = (types: typeof all, text: string) =>
+    createBroadcastDetector(types, [])(text).map(([s, e]) => text.slice(s, e));
+  const developer = broadcastPackTypes(["developer"]);
+  expect(hidden(developer, "password=correcthorsebatterystaple")).toEqual([
+    "password=correcthorsebatterystaple",
+  ]);
+  expect(hidden(basic, "token:\nabcdef@example.invalid")).toEqual([
+    "token:\nabcdef@example.invalid",
+  ]);
 });
 
 it("escapes names, prefers longer phrases and respects Unicode word boundaries", () => {

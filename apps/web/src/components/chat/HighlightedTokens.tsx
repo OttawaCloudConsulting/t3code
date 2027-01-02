@@ -23,7 +23,10 @@ function syntaxTokenStyle(token: SyntaxToken): CSSProperties {
   };
 }
 
-/** Suspends during grammar loading; use plain text as the Suspense fallback. */
+/**
+ * Suspends during grammar loading; use plain text as the Suspense fallback. Put it in an element with
+ * `data-broadcast-text`, so Broadcast mode reads all lines as one text.
+ */
 export function HighlightedTokens({
   code,
   language,
@@ -51,7 +54,7 @@ export function HighlightedTokens({
   return (
     <>
       {lines.map(({ key, tokens, ending }) => (
-        <span key={key} data-broadcast-text>
+        <span key={key}>
           {wordClassName
             ? wordsOf(tokens).map((part) =>
                 typeof part === "string" ? (

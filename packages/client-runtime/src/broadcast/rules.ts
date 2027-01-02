@@ -120,6 +120,8 @@ export const rules: Record<BroadcastTypeId, Rule> = {
     patterns: [
       /-----BEGIN (?:[A-Z0-9-]{1,24} ){0,3}PRIVATE KEY(?: BLOCK)?-----[\s\S]*?(?:-----END (?:[A-Z0-9-]{1,24} ){0,3}PRIVATE KEY(?: BLOCK)?-----|$)/g,
       /\beyJ[\w-]{5,}\.eyJ[\w-]{5,}\.[\w-]{8,}/g,
+      // File views and diffs are read line by line, so a key's body arrives without its header.
+      /^[ \t]*(?=[^\r\n]{0,80}\d)(?=[^\r\n]{0,80}[a-z])(?=[^\r\n]{0,80}[A-Z])[A-Za-z\d+/]{60,76}={0,2}[ \t]*$/gm,
     ],
   },
   conn: {

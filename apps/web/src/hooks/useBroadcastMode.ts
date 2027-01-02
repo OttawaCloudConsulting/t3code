@@ -282,7 +282,15 @@ export function maskBroadcastText(doc: Document, find: BroadcastDetector) {
       }
     }
     for (const root of dirty) clearRanges(root);
-    for (const root of dirty) if (root.isConnected) scan(root, inlineText(root));
+    for (const root of dirty) {
+      if (!root.isConnected) continue;
+      // A line that moved into a block scanned as a whole belongs to that block now.
+      if (isElementOfAnyWindow(root) && root.classList.contains("line")) {
+        const pre = root.closest("pre");
+        if (pre && wholeCode.has(pre)) continue;
+      }
+      scan(root, inlineText(root));
+    }
     for (const [pre, content] of code) scan(pre, content);
     markEditors();
     dirty.clear();
