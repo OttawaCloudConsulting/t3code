@@ -332,6 +332,9 @@ it("finds a table's heading in a file view, also when only later rows are mounte
   expect(maskedTexts().sort()).toEqual(["123", "456", "Ann Lee", "Bo Ray"]);
   mount(3, 6);
   await vi.waitFor(() => expect(maskedTexts().sort()).toEqual(["456", "Bo Ray"]));
+  rows.replaceChildren();
+  host.remove();
+  await vi.waitFor(() => expect(maskedTexts()).toEqual([]));
 });
 
 it("hides a name in text that was already on the page before its label", async () => {

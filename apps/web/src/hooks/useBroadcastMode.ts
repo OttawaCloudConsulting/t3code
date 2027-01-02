@@ -427,6 +427,9 @@ export function maskBroadcastText(doc: Document, find: BroadcastDetector) {
         const shadow = node.shadowRoot;
         if (shadow && node.isConnected && !observers.has(shadow)) observe(shadow);
         if (shadow && !node.isConnected && observers.has(shadow)) {
+          // A view can empty itself just before it is removed, and disconnecting drops those changes.
+          for (const change of observers.get(shadow)!.takeRecords())
+            change.removedNodes.forEach(visit);
           disconnect(shadow);
           visit(shadow);
         }
