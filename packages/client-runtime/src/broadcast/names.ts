@@ -59,6 +59,10 @@ function matchName(name: string, text: string, codes: Uint8Array, at: number) {
 
 /** The name with `s` and `k` for the two letters outside ASCII that are the same without regard to case. */
 const plain = (name: string) => name.replaceAll("\u017f", "s").replaceAll("\u212a", "k");
+// Only these are sure to have one form in each case, so only these can be compared after `foldCase`.
+export const isAscii = (text: string) => !/[^\0-\x7f]/.test(text);
+/** For a search without regard to case. */
+export const foldCase = (text: string) => plain(text).toLowerCase();
 /** The letters and digits that all names which can match at one place start with. */
 const startOf = (name: string) => /^[a-z\d]*/i.exec(name)![0].toLowerCase();
 
@@ -69,6 +73,8 @@ export class NameFinder {
   #symbolNames: NameGroup | undefined;
   readonly #trie = new WordTrie<NameGroup>();
   readonly #names = new Set<string>();
+  /** The words that are followed by another one. Read from the names when needed. */
+  #innerWords: Set<string> | undefined;
   /** Whether a character outside ASCII starts a name, for those seen so far. */
   readonly #starts = new Map<number, boolean>();
   #first: RegExp | undefined;
@@ -92,6 +98,7 @@ export class NameFinder {
   add(name: string) {
     if (!name || this.#names.has(name)) return;
     this.#names.add(name);
+    this.#innerWords = undefined;
     this.#first = undefined;
     this.#starts.clear();
     name = plain(name);
@@ -113,8 +120,20 @@ export class NameFinder {
     return this.#names.has(name);
   }
 
+  /** Whether a name can start in `text` and go on after it. */
+  mayContinue(text: string) {
+    this.#innerWords ??= new Set(
+      [...this.#names].flatMap((name) => foldCase(name).split(" ").slice(0, -1)),
+    );
+    const folded = foldCase(text);
+    for (const word of this.#innerWords)
+      if (folded.endsWith(word) || (!isAscii(word) && !isAscii(text.slice(-1)))) return true;
+    return false;
+  }
+
   delete(name: string) {
     if (!this.#names.delete(name)) return;
+    this.#innerWords = undefined;
     name = plain(name);
     const group = this.#groups.get(startOf(name))!;
     group.names.splice(group.names.indexOf(name), 1);

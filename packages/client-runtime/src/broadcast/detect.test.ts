@@ -1,7 +1,7 @@
 import { expect, it } from "vite-plus/test";
 
 import { BROADCAST_GROUPS, broadcastPackTypes, type BroadcastTypeId } from "./catalog.ts";
-import { createBroadcastDetector, createNameMemory } from "./detect.ts";
+import { createBroadcastDetector, createNameMemory, type BroadcastScan } from "./detect.ts";
 
 const all = new Set(BROADCAST_GROUPS.flatMap((group) => group.types.map((type) => type.id)));
 const basic = broadcastPackTypes(["basic"]);
@@ -168,11 +168,11 @@ it("reaches the end of long unfinished input and coalesces adjacent matches", ()
 it("hides a labelled full name wherever it appears next, but not single words or headings", () => {
   const packs = createBroadcastDetector(broadcastPackTypes(["pci", "cui"]), []);
   const memory = createNameMemory(packs);
-  const hidden = (text: string, previous?: ReadonlySet<string>) =>
+  const hidden = (text: string, previous?: BroadcastScan) =>
     memory.find(text, undefined, previous).ranges.map(([s, e]) => text.slice(s, e));
   expect(hidden("Ann Lee paid Blue Heron Ltd.")).toEqual([]);
   const typing = memory.find("Cardholder: Ann Le");
-  expect(hidden("Cardholder: Ann Lee", typing.names)).toEqual(["Ann Lee"]);
+  expect(hidden("Cardholder: Ann Lee", typing)).toEqual(["Ann Lee"]);
   expect(hidden("Client: Blue Heron Ltd")).toEqual(["Blue Heron Ltd"]);
   expect(hidden("Client: Chrome")).toEqual(["Chrome"]);
   expect(hidden("ANN LEE paid Blue Heron Ltd in Chrome. Ann Le")).toEqual([
@@ -180,6 +180,24 @@ it("hides a labelled full name wherever it appears next, but not single words or
     "Blue Heron Ltd",
   ]);
   expect(hidden("Cardholder     Card number          CVV")).toEqual([]);
+});
+
+it.each([
+  ["token:", "abcdef@example.invalid"],
+  ["Blue", "Heron"],
+  ["-----BEGIN PRIVATE KEY-----\nabc", "def\n-----END PRIVATE KEY-----"],
+  ["INSERT INTO people (name, mrn)", "VALUES ('Ann Lee', '4455667')"],
+])("finds the same in a streamed text as in a whole one when it spans a blank line: %s", (a, b) => {
+  const detect = createBroadcastDetector(all, ["Blue Heron"]);
+  const memory = createNameMemory(detect);
+  const filler = "The quick brown fox jumps over the lazy dog. ".repeat(10);
+  const text = `${filler}\n\n${filler}${a}\n\n${b} ${filler}\n\nSee 192.0.2.1`;
+  let scan: BroadcastScan | undefined;
+  for (let end = 0; end <= text.length; end++)
+    scan = memory.find(text.slice(0, end), undefined, scan);
+  expect(scan!.parts.length).toBeGreaterThan(1);
+  expect(scan!.ranges).toEqual(detect(text));
+  expect(scan!.ranges.length).toBeGreaterThan(1);
 });
 
 it("reads a table row with the heading above it, without joining other values to that heading", () => {

@@ -18,7 +18,8 @@ import {
   wideCode,
 } from "./codes.ts";
 import { codesLike, expandLabel, WordTrie } from "./labels.ts";
-import { NameFinder } from "./names.ts";
+import { foldCase, isAscii, NameFinder } from "./names.ts";
+import { partEnd } from "./parts.ts";
 import {
   afterDigitHere,
   assignmentHere,
@@ -59,11 +60,14 @@ export interface BroadcastTextContext {
   readonly onName?: ((name: string) => void) | undefined;
 }
 
-/** Returns sorted, non-overlapping `[start, end)` ranges of `text` to hide. */
-export type BroadcastDetector = (
-  text: string,
-  context?: BroadcastTextContext,
-) => ReadonlyArray<readonly [start: number, end: number]>;
+export type BroadcastRanges = ReadonlyArray<readonly [start: number, end: number]>;
+
+export interface BroadcastDetector {
+  /** Returns sorted, non-overlapping `[start, end)` ranges of `text` to hide. */
+  (text: string, context?: BroadcastTextContext): BroadcastRanges;
+  /** Whether one of the detector's own names can start in `text` and go on after it. */
+  readonly nameMayContinue?: (text: string) => boolean;
+}
 
 const code = (char: string) => char.charCodeAt(0);
 
@@ -165,6 +169,7 @@ function labelEnd(field: CompiledField, codes: Uint8Array, end: number) {
 }
 
 const noRanges: Range[] = [];
+const maxHeadings = 200;
 
 // What can follow a table heading's cell, and what a cell can have around its label.
 const endsCell = new Uint8Array(256).fill(1, wideCode);
@@ -604,7 +609,17 @@ export function createBroadcastDetector(
     }
   }
 
-  function readHeading(heading: string): ReadonlyArray<CompiledField> {
+  const readHeadings = new Map<string, ReadonlyArray<CompiledField>>();
+  /** The fields that a table heading names. A streamed or scrolled table asks for each many times. */
+  function readHeading(heading: string) {
+    let fields = readHeadings.get(heading);
+    if (!fields) {
+      if (readHeadings.size === maxHeadings) readHeadings.clear();
+      readHeadings.set(heading, (fields = parseHeading(heading)));
+    }
+    return fields;
+  }
+  function parseHeading(heading: string): ReadonlyArray<CompiledField> {
     if (heading.length < 2 || heading.length > 80 || !/[a-z]/i.test(heading)) return [];
     const key = heading
       .replace(/\([^)]{1,30}\)/g, "")
@@ -647,7 +662,7 @@ export function createBroadcastDetector(
       if (start >= lead.length) found.ranges.push([start - lead.length, end - lead.length]);
   }
 
-  return (input, context) => {
+  function detect(input: string, context?: BroadcastTextContext) {
     if (!input) return noRanges;
     text = input;
     codes = readCodes(input);
@@ -675,30 +690,152 @@ export function createBroadcastDetector(
     for (const range of nameRanges) ranges.push(range);
     text = "";
     return merge(ranges);
-  };
+  }
+  return Object.assign(detect, {
+    nameMayContinue: (before: string) => ownNames.mayContinue(before),
+  });
 }
 
 const maxNames = 200;
+const maxShortTexts = 1000;
+const shortTextLength = 48;
+
+/** A part of a text that was scanned, and that can be used again while it does not change. */
+interface ScannedPart {
+  readonly text: string;
+  /** Whether more text can follow it without a change to what is in it. */
+  readonly closed: boolean;
+  ranges: BroadcastRanges;
+  readonly names: readonly string[];
+}
+
+/** What a text has to hide. Given back for the next version of the text, it saves work. */
+export interface BroadcastScan {
+  readonly ranges: BroadcastRanges;
+  /** The names that labels in the text identified, and those that were not known before. */
+  readonly names: ReadonlySet<string>;
+  readonly added: readonly string[];
+  readonly parts: readonly ScannedPart[];
+  /** Changes when a name is learned. An older scan may miss that name. */
+  readonly version: number;
+}
+
+const noNames: ReadonlySet<string> = new Set();
+
+/** A label or the lines above count for the whole text, so then it has no parts to use again. */
+const readsAround = (context?: BroadcastTextContext) => !!(context?.label || context?.above);
 
 /** Hides a full name everywhere once a label has identified it, like `Patient: Ann Lee`. */
 export function createNameMemory(detect: BroadcastDetector) {
   const names = new NameFinder();
-  return {
-    /** Like the detector. `previous` has the names this text held before it changed. */
-    find(text: string, context?: BroadcastTextContext, previous?: ReadonlySet<string>) {
-      const current = new Set<string>();
-      const ranges = detect(text, { ...context, names, onName: (name) => current.add(name) });
-      const added = [...current].filter((name) => !names.has(name));
-      if (!added.length) return { ranges, names: current, added };
+  const nameMayContinue = (text: string) =>
+    names.mayContinue(text) || (detect.nameMayContinue?.(text) ?? false);
+  let version = 0;
+  // A page repeats its short texts, such as "Open" and "3h".
+  const shortTexts = new Map<string, BroadcastScan>();
+
+  function scanPart(text: string, start: number, closed: boolean, context?: BroadcastTextContext) {
+    const found: string[] = [];
+    const ranges = detect(text, { ...context, names, onName: (name) => found.push(name) });
+    return { text, closed, ranges: start ? shift(ranges, start) : ranges, names: found };
+  }
+
+  function scanParts(text: string, context?: BroadcastTextContext, previous?: BroadcastScan) {
+    if (readsAround(context)) return [scanPart(text, 0, false, context)];
+    const parts: ScannedPart[] = [];
+    let start = 0;
+    if (previous?.version === version)
+      for (const part of previous.parts) {
+        const end = start + part.text.length;
+        if (!part.closed && end !== text.length) break;
+        // Far faster than `startsWith`, which compares one character at a time.
+        if (text.slice(start, end) !== part.text) break;
+        parts.push(part);
+        start = end;
+      }
+    while (start < text.length) {
+      const end = partEnd(text, start, nameMayContinue);
+      parts.push(scanPart(text.slice(start, end), start, end < text.length));
+      start = end;
+    }
+    return parts;
+  }
+
+  /** Whether `name` is in `part` where nothing is hidden yet. */
+  function isVisible(name: string, { text, ranges }: ScannedPart, start: number) {
+    const folded = foldCase(text);
+    if (folded.length !== text.length || !isAscii(name)) return true;
+    const wanted = foldCase(name);
+    const first = wanted.split(" ", 1)[0]!;
+    for (let at = folded.indexOf(first); at >= 0; at = folded.indexOf(first, at + 1)) {
+      const from = start + at;
+      const isHidden = ranges.some(([s, e]) => s <= from && e >= from + wanted.length);
+      if (!isHidden || !folded.startsWith(wanted, at)) return true;
+    }
+    return false;
+  }
+
+  function find(
+    text: string,
+    context?: BroadcastTextContext,
+    previous?: BroadcastScan,
+  ): BroadcastScan {
+    const parts = scanParts(text, context, previous);
+    const found = parts.some((part) => part.names.length)
+      ? new Set(parts.flatMap((part) => part.names))
+      : noNames;
+    const added = [...found].filter((name) => !names.has(name));
+    if (added.length) {
+      version++;
       // A name that is still being written, such as "Ann Le", gives way to the longer one.
-      for (const old of previous ?? [])
-        if (!current.has(old) && added.some((name) => name.startsWith(old))) names.delete(old);
+      let deleted = false;
+      for (const old of previous?.names ?? [])
+        if (!found.has(old) && added.some((name) => name.startsWith(old))) {
+          names.delete(old);
+          deleted = true;
+        }
       for (const name of added) names.add(name);
       for (const oldest of names) {
         if (names.size <= maxNames) break;
         names.delete(oldest);
+        deleted = true;
       }
-      return { ranges: detect(text, { ...context, names }), names: current, added };
+      let start = 0;
+      for (const part of parts) {
+        if (deleted || added.some((name) => isVisible(name, part, start)))
+          part.ranges = scanPart(part.text, start, part.closed, context).ranges;
+        start += part.text.length;
+      }
+    }
+    const ranges = parts.length === 1 ? parts[0]!.ranges : parts.flatMap((part) => part.ranges);
+    return {
+      ranges,
+      names: found,
+      added,
+      parts: readsAround(context) ? [] : parts,
+      version,
+    };
+  }
+
+  return {
+    get version() {
+      return version;
+    },
+    /** Like the detector. `previous` is the scan of this text before it changed. */
+    find(text: string, context?: BroadcastTextContext, previous?: BroadcastScan) {
+      if (text.length > shortTextLength || readsAround(context))
+        return find(text, context, previous);
+      const known = shortTexts.get(text);
+      if (known?.version === version) return known;
+      const scan = find(text, context, previous);
+      if (shortTexts.size === maxShortTexts) shortTexts.clear();
+      // A name in it must be learned again once it is forgotten.
+      if (!scan.names.size) shortTexts.set(text, scan);
+      return scan;
     },
   };
+}
+
+function shift(ranges: BroadcastRanges, by: number) {
+  return ranges.map(([start, end]): Range => [start + by, end + by]);
 }
