@@ -179,6 +179,7 @@ export function FileSearchResults(props: {
                     </span>
                     <span
                       dir="ltr"
+                      data-broadcast-text
                       className="line-clamp-3 break-words whitespace-pre-wrap text-muted-foreground"
                     >
                       <MatchedLine text={result.preview ?? ""} matcher={matcher} />

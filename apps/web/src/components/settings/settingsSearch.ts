@@ -3,6 +3,7 @@ import { isElectron } from "~/env";
 import { isMacPlatform, isWindowsPlatform, normalizeSearchText } from "~/lib/utils";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { STATIC_KEYBINDING_COMMANDS, type KeybindingCommand } from "@t3tools/contracts/keybindings";
+import { BROADCAST_PACKS } from "@t3tools/client-runtime/broadcast-catalog";
 import { hiddenSettingsTitle } from "@t3tools/client-runtime/hidden-settings";
 import { PHONE_ALERT_HOLD_TITLE } from "@t3tools/client-runtime/phone-alert-hold";
 import { languageSearchTerms } from "@t3tools/client-runtime/locales";
@@ -609,7 +610,11 @@ const SETTINGS_ROWS = [
     id: "broadcast-mode",
     title: msg("Broadcast mode"),
     to: "/settings/labs",
-    searchTerms: [msg("streaming screen sharing privacy secrets")],
+    searchTerms: [
+      msg("streaming screen sharing privacy secrets"),
+      msg("compliance data types packs mask hide personal health payment client names"),
+      ...BROADCAST_PACKS.map((pack) => pack.label),
+    ],
   },
   {
     id: "thread-popout-windows",

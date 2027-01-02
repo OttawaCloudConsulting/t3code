@@ -20,7 +20,13 @@ import { Alert, AlertAction, AlertDescription, AlertTitle } from "../ui/alert";
 import { Button } from "../ui/button";
 import { Switch } from "../ui/switch";
 import { ScopedSwitch } from "./ScopedSwitch";
-import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
+import { BroadcastModeOptions } from "./BroadcastModeOptions";
+import {
+  SettingsPageContainer,
+  SettingsRow,
+  SettingsSection,
+  useSettingsControlLock,
+} from "./settingsLayout";
 import { useHiddenSettingsState } from "./useHiddenSettings";
 import { useSearchableSetting, useSettingsSubsection } from "./settingsSearch";
 import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings";
@@ -170,11 +176,12 @@ function BroadcastModeRow() {
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
   const gt = useGT();
+  const { writable } = useSettingsControlLock({ devicePreference: true });
   return (
     <SettingsRow
       {...searchableSetting("broadcast-mode")}
       devicePreference
-      description={gt`Mask emails, IP addresses, and API keys on screen.`}
+      description={gt`Hide private information on screen, such as emails and passwords. You choose what to hide.`}
       control={
         <Switch
           checked={settings.broadcastMode}
@@ -182,7 +189,9 @@ function BroadcastModeRow() {
           aria-label={searchableSetting("broadcast-mode").title}
         />
       }
-    />
+    >
+      {settings.broadcastMode ? <BroadcastModeOptions readOnly={!writable} /> : null}
+    </SettingsRow>
   );
 }
 

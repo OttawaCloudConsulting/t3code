@@ -93,7 +93,8 @@ function FileQuoteCard(props: {
   const theme = useRenderedAppearance();
   const language = getFiletypeFromFileName(props.record.filePath);
   const { lines, code } = fileQuotePreview(props.record);
-  const plain = lines.map((line) => <span key={line.number}>{line.text}</span>);
+  // The line breaks keep neighboring lines apart when Broadcast mode reads them as one text.
+  const plain = lines.map((line) => <span key={line.number}>{`${line.text}\n`}</span>);
 
   return (
     <Popover>
@@ -117,7 +118,10 @@ function FileQuoteCard(props: {
           >
             {lines.map((line) => line.number).join("\n")}
           </span>
-          <span className="min-w-0 opacity-90 saturate-65 *:block *:min-h-lh *:truncate *:whitespace-pre">
+          <span
+            data-broadcast-text
+            className="min-w-0 opacity-90 saturate-65 *:block *:min-h-lh *:truncate *:whitespace-pre"
+          >
             {code && language !== "text" ? (
               <RenderErrorBoundary fallback={plain} resetKeys={[code, language, theme]}>
                 <Suspense fallback={plain}>

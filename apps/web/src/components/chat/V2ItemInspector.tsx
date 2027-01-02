@@ -122,6 +122,7 @@ function StructuredValue({
   const Tag = inline ? "span" : "pre";
   return (
     <Tag
+      data-broadcast-text
       aria-keyshortcuts={inline ? undefined : "Space Shift+Space"}
       className={
         inline ? undefined : cn("max-h-80 overflow-auto text-muted-foreground", monoClassName)

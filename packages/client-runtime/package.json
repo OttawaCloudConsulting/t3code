@@ -3,6 +3,8 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./broadcast": "./src/broadcast/detect.ts",
+    "./broadcast-catalog": "./src/broadcast/catalog.ts",
     "./thread-message-jump": "./src/threadMessageJump.ts",
     "./html-render-citation": "./src/htmlRenderCitation.ts",
     "./citation-source": "./src/citationSource.ts",

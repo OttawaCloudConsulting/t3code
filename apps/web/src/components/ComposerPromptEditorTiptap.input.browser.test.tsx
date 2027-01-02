@@ -1,4 +1,6 @@
 import type { ComposerFileAttachment } from "../composerDraftStore";
+import { createBroadcastDetector } from "@t3tools/client-runtime/broadcast";
+import { broadcastPackTypes } from "@t3tools/client-runtime/broadcast-catalog";
 import { formatInlineContextReference } from "@t3tools/client-runtime/composer-editor/inline-context-references";
 import { fileContextReference } from "../lib/composerContextRecords";
 import {
@@ -25,6 +27,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { cdp, page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
+import { maskBroadcastText } from "~/hooks/useBroadcastMode";
 import { OwnerWindowContext } from "~/lib/ownerWindow";
 import { act, fakeTimers, render } from "../../test/render";
 
@@ -1513,4 +1516,77 @@ it.each([
   await userEvent.keyboard("X");
 
   await vi.waitFor(() => expect(serializeEditorDoc(editor.state.doc).value).toBe(expected));
+});
+
+// regression: Broadcast mode marked the paragraph holding masked text, the editor redrew the marked
+// paragraph, and the redraw was marked again until the window froze
+describe.each([true, false])("Broadcast mode (CSS highlights: %s)", (highlights) => {
+  it.each([
+    { name: "pasted", text: "127.0.0.1\nServer", masked: "127.0.0.1" },
+    { name: "reopened", text: "Mail demo@example.org", masked: "demo@example.org" },
+    // regression: syntax colors split the secret into spans, and each was checked alone
+    {
+      name: "colored code",
+      text: "```sh\nexport API_KEY=abcdef123\necho done\n```",
+      masked: "API_KEY=abcdef123",
+    },
+  ])("masks a $name draft once", async ({ name, text, masked }) => {
+    const reopened = name === "reopened";
+    using _highlights = highlights ? undefined : vi.spyOn(CSS, "highlights", "get");
+    _highlights?.mockReturnValue(undefined as never);
+    const stop = maskBroadcastText(
+      document,
+      createBroadcastDetector(broadcastPackTypes(["basic"]), []),
+    );
+    let mutations = 0;
+    // Stops masking after a runaway, so a regression fails here instead of freezing the page.
+    const watch = new MutationObserver((changes) => {
+      for (const { target } of changes) {
+        if (target instanceof Element && target.closest(".ProseMirror")) mutations++;
+      }
+      if (mutations > 100) stop?.();
+    });
+    watch.observe(document.body, { subtree: true, childList: true, attributes: true });
+    using _mask = {
+      [Symbol.dispose]: () => {
+        watch.disconnect();
+        stop?.();
+      },
+    };
+
+    await using screen = await mountEditor(reopened ? text : "");
+    const { editor } = screen;
+    if (!reopened) {
+      await act(async () => {
+        const clipboardData = new DataTransfer();
+        clipboardData.setData("text/plain", text);
+        editor.view.dom.dispatchEvent(
+          new ClipboardEvent("paste", { clipboardData, cancelable: true }),
+        );
+      });
+    }
+
+    const { dom } = editor.view;
+    if (name === "colored code") {
+      await vi.waitFor(() => expect(dom.querySelector("code [style*=color]")).not.toBeNull());
+    }
+    expect(mutations).toBeLessThan(50);
+    expect(serializeEditorDoc(editor.state.doc).value).toBe(text);
+    if (highlights) {
+      const ranges = Array.from(CSS.highlights.get("broadcast") ?? [], (range) =>
+        range.startContainer.textContent?.slice(range.startOffset, range.endOffset),
+      );
+      expect(ranges.join("")).toBe(masked);
+    } else {
+      expect(getComputedStyle(dom).opacity).toBe("0");
+      const box = dom.getBoundingClientRect();
+      const pressed = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+      expect(dom.contains(pressed)).toBe(true);
+    }
+
+    const marker = highlights ? "data-broadcast-highlight" : "data-broadcast-mask";
+    expect(dom.hasAttribute(marker)).toBe(true);
+    await act(() => editor.commands.setContent("Public"));
+    await vi.waitFor(() => expect(dom.hasAttribute(marker)).toBe(false));
+  });
 });

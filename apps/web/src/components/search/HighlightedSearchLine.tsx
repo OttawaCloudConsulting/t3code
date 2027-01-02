@@ -107,15 +107,17 @@ export const HighlightedSearchLine = memo(function HighlightedSearchLine(props: 
   );
 
   return (
-    <RenderErrorBoundary fallback={fallback}>
-      <Suspense fallback={fallback}>
-        <SyntaxHighlightedTokens
-          line={props.match.lineContent}
-          language={getFiletypeFromFileName(props.path)}
-          ranges={ranges}
-          theme={props.theme}
-        />
-      </Suspense>
-    </RenderErrorBoundary>
+    <span data-broadcast-text>
+      <RenderErrorBoundary fallback={fallback}>
+        <Suspense fallback={fallback}>
+          <SyntaxHighlightedTokens
+            line={props.match.lineContent}
+            language={getFiletypeFromFileName(props.path)}
+            ranges={ranges}
+            theme={props.theme}
+          />
+        </Suspense>
+      </RenderErrorBoundary>
+    </span>
   );
 });

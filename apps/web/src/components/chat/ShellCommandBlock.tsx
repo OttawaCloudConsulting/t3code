@@ -69,6 +69,7 @@ function CollapsibleCommand({ code }: { code: string }) {
       <div
         id={id}
         ref={measure}
+        data-broadcast-text
         className={cn(
           "font-mono whitespace-pre-wrap wrap-anywhere text-foreground/85",
           !expanded && "line-clamp-4",

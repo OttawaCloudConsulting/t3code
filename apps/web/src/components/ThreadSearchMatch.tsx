@@ -16,7 +16,7 @@ function HighlightedSearchText(props: {
   direction: ReturnType<typeof textDirection>;
 }) {
   return (
-    <bdi className="min-w-0 truncate" dir={props.direction}>
+    <bdi data-broadcast-text className="min-w-0 truncate" dir={props.direction}>
       {splitSearchText(props.text, props.ranges).map((part) =>
         part.highlighted ? (
           <mark className="bg-transparent font-semibold text-foreground" key={part.start}>

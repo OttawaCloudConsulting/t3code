@@ -34,6 +34,7 @@ export function MiddleTruncate({
   }, [head]);
   return (
     <span
+      data-broadcast-text
       onCopy={copyWithoutSegmentBreak}
       {...(showTitle ? { title: value } : {})}
       className={cn(

@@ -148,7 +148,7 @@ function ResponseCard({
         className={citationCardClassName}
       >
         {title ? <CitationCardTitle>{title}</CitationCardTitle> : null}
-        <span className="line-clamp-2" dir={textDirection(citation.text)}>
+        <span data-broadcast-text className="line-clamp-2" dir={textDirection(citation.text)}>
           {preview}
         </span>
       </Link>

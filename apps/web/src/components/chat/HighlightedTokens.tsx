@@ -23,7 +23,10 @@ function syntaxTokenStyle(token: SyntaxToken): CSSProperties {
   };
 }
 
-/** Suspends during grammar loading; use plain text as the Suspense fallback. */
+/**
+ * Suspends during grammar loading; use plain text as the Suspense fallback. Put it in an element with
+ * `data-broadcast-text`, so Broadcast mode reads all lines as one text.
+ */
 export function HighlightedTokens({
   code,
   language,
