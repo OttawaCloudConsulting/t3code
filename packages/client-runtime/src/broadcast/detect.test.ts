@@ -93,6 +93,7 @@ it("keeps card numbers, cardholder details and phone numbers independent", () =>
   expect(details("Name on card: Sam Example")).toEqual([[14, 25]]);
   expect(details("Sam Example", { label: "Cardholder name" })).toEqual([[0, 11]]);
   expect(card("4242424242424242 04/29")).toEqual([[0, 16]]);
+  expect(details("creditcardHolder: Sam Example")).toEqual([[18, 29]]);
 });
 
 it("stops at the next key even if its type is disabled", () => {
@@ -142,7 +143,7 @@ it("hides labeled passwords without the Basic pack and matches that start on the
 
 it("escapes names, prefers longer phrases and respects Unicode word boundaries", () => {
   const detect = createBroadcastDetector(new Set(), ["", "   ", "c++", "c++ lab", "Été", "a.b"]);
-  const text = "C++\n  LAB, Étés αété été3 _été été́ ÉTÉ a.b axb";
+  const text = "C++\n  LAB, Étés αété 𝒜été été3 _été été́ ÉTÉ a.b axb";
   expect(detect(text).map(([s, e]) => text.slice(s, e))).toEqual(["C++\n  LAB", "ÉTÉ", "a.b"]);
 });
 

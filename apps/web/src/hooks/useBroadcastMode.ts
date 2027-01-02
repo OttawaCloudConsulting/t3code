@@ -17,11 +17,25 @@ const composerChip = '.composer-tiptap [contenteditable="false"]';
 const composerCode = ".composer-tiptap [data-node-view-content-react]";
 // [data-broadcast-text] marks one text that is split into elements, such as syntax colors.
 const textBlock = `p, .line, [data-line], li, td, th, h1, h2, h3, h4, h5, h6, blockquote, [data-broadcast-text], ${composerCode}, ${composerChip}`;
+// What a text inside it is read with. One query finds all of these in a subtree.
+const surrounding = "table, pre, [data-content]";
+const notable = `${textBlock}, ${surrounding}, input, textarea`;
 // Not [contenteditable]: dictation makes the composer read-only, and the mask must not change then.
 const editor = ".ProseMirror";
 
 // A longer code block is scanned line by line, because every streamed token scans the whole text.
 const maxCodeBlockLength = 20_000;
+
+/** A part of a text: a text node, or an element with all the text in it. */
+interface Piece {
+  node: Node;
+  start: number;
+}
+
+interface ScannedText {
+  text: string;
+  pieces: Piece[];
+}
 
 interface TextPart {
   node: Node;
@@ -29,30 +43,30 @@ interface TextPart {
   end: number;
 }
 
-interface ScannedText {
-  text: string;
-  parts: TextPart[];
-}
+// For nodes of the page. Unlike the check for a value of any kind, this has to be fast.
+const isElement = (node: Node): node is Element => node.nodeType === Node.ELEMENT_NODE;
 
-function inlineText(root: Node): ScannedText {
-  const block = isElementOfAnyWindow(root) && root.matches(textBlock);
-  const parts: TextPart[] = [];
+function inlineText(root: Node, isSimple: boolean): ScannedText {
+  const block = isSimple || (isElement(root) && root.matches(textBlock));
+  if (block && (isSimple || !(root as Element).querySelector(textBlock)))
+    return { text: root.textContent!, pieces: [{ node: root, start: 0 }] };
+  const pieces: Piece[] = [];
   let text = "";
   function collect(node: Node) {
-    if (node.nodeType === Node.TEXT_NODE) {
-      const start = text.length;
-      text += node.nodeValue;
-      parts.push({ node, start, end: text.length });
-    } else if (node !== root && isElementOfAnyWindow(node) && (!block || node.matches(textBlock))) {
+    for (let child = node.firstChild; child; child = child.nextSibling) {
+      if (child.nodeType === Node.TEXT_NODE) {
+        pieces.push({ node: child, start: text.length });
+        text += child.nodeValue;
+      } else if (!isElement(child)) continue;
       // Outside rich text, join only adjacent text siblings. Nested blocks own their ranges.
       // A chip is not whitespace, which price patterns can span.
-      text += block && node.matches(composerChip) ? "\uFFFC" : "\n";
-    } else {
-      for (let child = node.firstChild; child; child = child.nextSibling) collect(child);
+      else if (!block) text += "\n";
+      else if (child.matches(textBlock)) text += child.matches(composerChip) ? "\uFFFC" : "\n";
+      else collect(child);
     }
   }
   collect(root);
-  return { text, parts };
+  return { text, pieces };
 }
 
 /** Whether a `<pre>` holds `.line` elements. Checks only the first one: this runs for every text. */
@@ -62,58 +76,105 @@ function hasLines(pre: Element) {
   return line?.classList.contains("line") ?? false;
 }
 
-/** All lines of a code block as one text, or null when it is too long to scan as one. */
-function codeBlockText(pre: Element): ScannedText | null {
-  const parts: TextPart[] = [];
-  let text = "";
-  let atLineStart = true;
-  function collect(node: Node): boolean {
-    if (node.nodeType === Node.TEXT_NODE) {
-      const value = node.nodeValue ?? "";
-      if (!value) return true;
-      const start = text.length;
-      text += value;
-      parts.push({ node, start, end: text.length });
-      atLineStart = value.endsWith("\n");
-      return text.length <= maxCodeBlockLength;
-    }
-    if (!atLineStart && isElementOfAnyWindow(node) && node.classList.contains("line")) {
-      text += "\n";
-      atLineStart = true;
-    }
-    for (let child = node.firstChild; child; child = child.nextSibling) {
-      if (!collect(child)) return false;
-    }
-    return true;
-  }
-  return collect(pre) ? { text, parts } : null;
+interface CodeBlock {
+  /** Whether its lines are scanned together. */
+  isWhole: boolean;
+  /** A streamed token changes one line, so the text of the others is kept. */
+  lineTexts: WeakMap<Element, string>;
 }
 
-/** The pieces of `parts` inside `found`, with offsets in each piece's own text node. */
-function locate(parts: TextPart[], found: ReturnType<BroadcastDetector>) {
-  const next: TextPart[] = [];
-  let index = 0;
-  for (const [start, end] of found) {
-    while (index < parts.length) {
-      const part = parts[index]!;
-      if (part.start >= end) break;
-      if (part.end > start && part.end > part.start) {
-        next.push({
-          node: part.node,
-          start: Math.max(0, start - part.start),
-          end: Math.min(part.end, end) - part.start,
-        });
+/** All lines of a code block as one text, or null when it is too long to scan as one. */
+function codeBlockText(pre: Element, { lineTexts }: CodeBlock): ScannedText | null {
+  const pieces: Piece[] = [];
+  let text = "";
+  let atLineStart = true;
+  let afterLine = false;
+  function add(node: Node, value: string) {
+    if (!value) return;
+    if (afterLine && !atLineStart && value[0] !== "\n") text += "\n";
+    afterLine = false;
+    pieces.push({ node, start: text.length });
+    text += value;
+    atLineStart = value.endsWith("\n");
+  }
+  function collect(node: Node) {
+    for (let child = node.firstChild; child; child = child.nextSibling) {
+      if (child.nodeType === Node.TEXT_NODE) add(child, child.nodeValue!);
+      else if (!isElement(child)) continue;
+      else {
+        let line = lineTexts.get(child);
+        if (line === undefined && child.classList.contains("line"))
+          lineTexts.set(child, (line = child.textContent));
+        if (line === undefined) collect(child);
+        else {
+          if (!atLineStart) text += "\n";
+          atLineStart = true;
+          add(child, line);
+          afterLine = true;
+        }
       }
-      if (part.end >= end) break;
-      index++;
+      if (text.length > maxCodeBlockLength) return;
     }
   }
-  return next;
+  collect(pre);
+  return text.length > maxCodeBlockLength ? null : { text, pieces };
+}
+
+/** The text nodes inside `found`, with offsets in each one's own text. */
+function locate(pieces: Piece[], found: ReturnType<BroadcastDetector>) {
+  const parts: TextPart[] = [];
+  let index = -1;
+  let walker: TreeWalker | undefined;
+  let node: Node | null = null;
+  let from = 0;
+  let to = 0;
+  /** Goes to the next text node, past the pieces that end before `start`. */
+  function advance(start: number) {
+    for (;;) {
+      const next = pieces[index + 1];
+      if (walker && !(next && next.start <= start)) {
+        node = walker.nextNode();
+        if (node) break;
+      }
+      if (!next) return false;
+      index++;
+      while (index + 1 < pieces.length && pieces[index + 1]!.start <= start) index++;
+      const piece = pieces[index]!;
+      to = piece.start;
+      walker = undefined;
+      node = piece.node;
+      if (node.nodeType === Node.TEXT_NODE) break;
+      walker = node.ownerDocument!.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+    }
+    from = to;
+    to += node!.nodeValue!.length;
+    return true;
+  }
+  for (const [start, end] of found) {
+    while (to <= start && advance(start));
+    while (from < end && to > start) {
+      if (to > from)
+        parts.push({
+          node: node!,
+          start: Math.max(0, start - from),
+          end: Math.min(to, end) - from,
+        });
+      if (to >= end || !advance(start)) break;
+    }
+  }
+  return parts;
 }
 
 // A Markdown table's fence, heading and divider.
 const maxLinesAbove = 3;
-const fileContents = new WeakMap<Element, string>();
+
+interface FileContents {
+  text: string;
+  /** Where each line's paragraph starts, and where the line does, up to the last line asked for. */
+  paragraphs: number[];
+  starts: number[];
+}
+const fileContents = new WeakMap<Element, FileContents>();
 
 /**
  * Gives a file view's whole text to Broadcast mode. The view mounts only the rows near the
@@ -121,19 +182,26 @@ const fileContents = new WeakMap<Element, string>();
  */
 export function setBroadcastFileContents(host: Element, contents: string | undefined) {
   if (contents === undefined) fileContents.delete(host);
-  else fileContents.set(host, contents);
+  else if (fileContents.get(host)?.text !== contents)
+    fileContents.set(host, { text: contents, paragraphs: [0], starts: [0] });
 }
 
 /** The first lines of the paragraph that continues at line `number`, which starts at 1. */
-function linesAbove(contents: string, number: number) {
-  let lines: string[] = [];
-  let start = 0;
-  for (let line = 1; line < number; line++) {
-    const end = contents.indexOf("\n", start);
+function linesAbove({ text, paragraphs, starts }: FileContents, number: number) {
+  while (starts.length < number) {
+    const start = starts.at(-1)!;
+    const end = text.indexOf("\n", start);
     if (end < 0) break;
-    const blank = end === start || (end === start + 1 && contents[start] === "\r");
-    if (blank) lines = [];
-    else if (lines.length < maxLinesAbove) lines.push(contents.slice(start, end).trimEnd());
+    const blank = end === start || (end === start + 1 && text[start] === "\r");
+    starts.push(end + 1);
+    paragraphs.push(blank ? end + 1 : paragraphs.at(-1)!);
+  }
+  const line = Math.max(0, Math.min(number, starts.length) - 1);
+  const lines: string[] = [];
+  let start = paragraphs[line]!;
+  while (start < starts[line]! && lines.length < maxLinesAbove) {
+    const end = text.indexOf("\n", start);
+    lines.push(text.slice(start, end).trimEnd());
     start = end + 1;
   }
   return lines;
@@ -153,7 +221,6 @@ export function maskBroadcastText(doc: Document, find: BroadcastDetector) {
   const view = doc.defaultView;
   if (!view) return;
   const memory = createNameMemory(find);
-  const namesIn = new WeakMap<Node, ReadonlySet<string>>();
   let newNames: string[] = [];
   const { StaticRange } = view;
   const registry = view.CSS.highlights;
@@ -165,75 +232,132 @@ export function maskBroadcastText(doc: Document, find: BroadcastDetector) {
   const sheet = new view.CSSStyleSheet();
   sheet.replaceSync(broadcastCss);
   const observers = new Map<Document | ShadowRoot, MutationObserver>();
-  type MaskedRange = { range?: StaticRange; owner: Element | null };
-  const ranges = new Map<Node, MaskedRange[]>();
-  // An editor redraws an element whose attributes change, and the redraw is masked again. Only its
-  // root may change, so the root is marked while this count of masked parts is above zero.
-  const maskedEditors = new Map<Element, number>();
-  const editorMarker = mask ? "data-broadcast-highlight" : "data-broadcast-mask";
+  type MaskedRange = { range?: StaticRange; parent?: Node | null; owner: Element | null };
+  /** What is known of each text on the page. */
+  interface KnownText {
+    text: string;
+    names: ReadonlySet<string> | undefined;
+    /** The editor it is in, if anything is masked. */
+    host: Element | null;
+    masked: MaskedRange[];
+  }
+  const known = new Map<Node, KnownText>();
+  const fields = new Set<Element>();
+  // How many masked parts each element has. It is marked while there are any. An editor redraws an
+  // element whose attributes change, and the redraw is masked again, so there only the root is.
+  const maskCounts = new WeakMap<Element, number>();
+  const changedCounts = new Set<Element>();
+  const marker = mask ? "data-broadcast-highlight" : "data-broadcast-mask";
 
   // Rich text and syntax highlighting can split a single credential across inline spans.
   const dirty = new Set<Node>();
-  // Each changed code block with its changed lines, which are scanned alone if the block is long.
+  // Blocks among those without another block inside, which need not be searched for one.
+  const simpleBlocks = new Set<Node>();
+  // Each changed code block with what changed in it, which is scanned alone if the block is long.
   const dirtyCode = new Map<Element, Set<Node>>();
-  const wholeCode = new WeakSet<Element>();
+  const codeBlocks = new WeakMap<Element, CodeBlock>();
+  let anyTable = false;
   const dirtyTables = new Set<HTMLTableElement>();
   // File and diff views draw each line as its own row. A row keeps the lines that head its table.
   const dirtyRows = new Set<Element>();
-  const rowHeadings = new WeakMap<Element, string[]>();
+  const rowHeadings = new WeakMap<Element, readonly string[]>();
   const headings = new WeakMap<Element, ReturnType<typeof readHeadings>>();
-  function queue(container: Node | null) {
-    if (!container) return;
-    if (!isElementOfAnyWindow(container)) {
-      dirty.add(container);
-      return;
+
+  /** The elements around a text that decide how it is read. */
+  interface Surroundings {
+    /** The text it belongs to. In a code block that is scanned as a whole, only one inside that. */
+    block: Element | null;
+    /** The code block whose lines are scanned together. */
+    code: Element | null;
+  }
+  const nothing: Surroundings = { block: null, code: null };
+  // While changes are handled, nothing else can change the page.
+  const queued = new Map<Node, Surroundings>();
+
+  function addTable(table: HTMLTableElement) {
+    anyTable = true;
+    dirtyTables.add(table);
+  }
+
+  const readsLines = (pre: Element) => hasLines(pre) || codeBlocks.has(pre);
+
+  /** Queues the text that is directly in `container`. */
+  function queueText(container: Node, { block, code }: Surroundings) {
+    // It was a text of its own before it moved into the block, and it is still read as one too.
+    if (block && block !== container && known.has(container)) dirty.add(container);
+    if (code) {
+      let changed = dirtyCode.get(code);
+      if (!changed) dirtyCode.set(code, (changed = new Set()));
+      const line = block?.closest(".line");
+      if (line) codeBlocks.get(code)?.lineTexts.delete(line);
+      if (!block || line === block) return void changed.add(block ?? container);
     }
-    const block = container.closest(textBlock) ?? container;
-    const table = container.closest("table");
-    if (table) dirtyTables.add(table);
-    const rows = container.closest("[data-content]");
-    if (rows) dirtyRows.add(rows);
-    const pre = container.closest("pre");
-    if (pre && (hasLines(pre) || wholeCode.has(pre))) {
-      let lines = dirtyCode.get(pre);
-      if (!lines) dirtyCode.set(pre, (lines = new Set()));
-      if (block.classList.contains("line")) {
-        lines.add(block);
-        return;
+    dirty.add(block ?? container);
+  }
+
+  function queue(container: Node | null): Surroundings {
+    if (!container) return nothing;
+    const before = queued.get(container);
+    if (before) return before;
+    let around = nothing;
+    if (isElement(container)) {
+      let table: Element | undefined;
+      let rows: Element | undefined;
+      let pre: Element | undefined;
+      let outer = container.closest(surrounding);
+      while (outer) {
+        if (outer.localName === "table") table ??= outer;
+        else if (outer.localName === "pre") pre ??= outer;
+        if (outer.hasAttribute("data-content")) rows ??= outer;
+        outer = outer.parentElement && outer.parentElement.closest(surrounding);
       }
+      if (table) addTable(table as HTMLTableElement);
+      if (rows) dirtyRows.add(rows);
+      let block = container.closest(textBlock);
+      const code = pre && readsLines(pre) ? pre : null;
+      if (code && block?.contains(code)) {
+        // It had this text before the lines were there.
+        if (known.has(block)) dirty.add(block);
+        block = null;
+      }
+      around = { block, code };
     }
-    dirty.add(block);
+    queued.set(container, around);
+    queueText(container, around);
+    return around;
   }
 
-  function clearRanges(root: Node) {
-    for (const { range, owner } of ranges.get(root) ?? []) {
-      if (range) mask?.delete(range);
-      if (!owner) continue;
-      const count = maskedEditors.get(owner);
-      if (count === undefined) owner.removeAttribute("data-broadcast-highlight");
-      else maskedEditors.set(owner, count - 1);
-    }
-    ranges.delete(root);
+  function countMask(owner: Element, change: 1 | -1) {
+    maskCounts.set(owner, (maskCounts.get(owner) ?? 0) + change);
+    changedCounts.add(owner);
   }
 
-  function addToEditor(host: Element) {
-    maskedEditors.set(host, (maskedEditors.get(host) ?? 0) + 1);
+  function release({ range, owner }: MaskedRange) {
+    if (range) mask?.delete(range);
+    if (owner) countMask(owner, -1);
   }
 
-  function markEditors() {
-    for (const [host, count] of maskedEditors) {
-      host.toggleAttribute(editorMarker, count > 0);
-      if (count === 0) maskedEditors.delete(host);
-    }
+  /** Removes the masks of a text that is gone, or that another one includes now. */
+  function drop(root: Node) {
+    known.get(root)?.masked.forEach(release);
+    known.delete(root);
+    if (!isElement(root)) return;
+    codeBlocks.delete(root);
+    if (!mask && !maskCounts.get(root)) root.removeAttribute(marker);
+  }
+
+  function markElements() {
+    for (const owner of changedCounts) owner.toggleAttribute(marker, maskCounts.get(owner)! > 0);
+    changedCounts.clear();
   }
 
   function columnHeading(root: Node) {
+    if (!isElement(root)) return;
     // A table drawn without <table> names each cell's column itself.
-    const named = isElementOfAnyWindow(root) && root.getAttribute("data-broadcast-label");
+    const named = root.getAttribute("data-broadcast-label");
     if (named) return named;
-    const cell = isElementOfAnyWindow(root)
-      ? root.closest<HTMLTableCellElement>("td, th")
-      : undefined;
+    if (!anyTable) return;
+    const cell = root.closest<HTMLTableCellElement>("td, th");
     const row = cell?.closest("tr");
     const table = row?.closest("table");
     const heading = table && headings.get(table);
@@ -246,7 +370,7 @@ export function maskBroadcastText(doc: Document, find: BroadcastDetector) {
   function readRowHeadings(rows: Element) {
     const root = rows.getRootNode();
     const contents = isShadowRootOfAnyWindow(root) ? fileContents.get(root.host) : undefined;
-    let above: string[] | undefined;
+    let above: readonly string[] | undefined;
     const children = Array.from(rows.children);
     for (const [index, row] of children.entries()) {
       if (row.hasAttribute("data-separator")) {
@@ -268,8 +392,10 @@ export function maskBroadcastText(doc: Document, find: BroadcastDetector) {
       }
       if (!text) above = [];
       const before = rowHeadings.get(row);
-      if ((before ?? []).join("\n") !== above.join("\n")) dirty.add(row);
-      rowHeadings.set(row, above);
+      if (before !== above) {
+        if ((before ?? []).join("\n") !== above.join("\n")) dirty.add(row);
+        rowHeadings.set(row, above);
+      }
       if (text && above.length < maxLinesAbove) above = [...above, text];
     }
   }
@@ -278,85 +404,91 @@ export function maskBroadcastText(doc: Document, find: BroadcastDetector) {
   function queueNewNames() {
     const words = newNames.map((name) => name.split(" ", 1)[0]!.toLowerCase());
     newNames = [];
-    for (const root of observers.keys()) {
-      const walker = doc.createTreeWalker(
-        root === doc ? doc.body : root,
-        NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT,
-      );
-      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        if (node.nodeType !== Node.TEXT_NODE) {
-          scanField(node);
-          continue;
-        }
-        const text = node.nodeValue!.toLowerCase();
-        if (words.some((word) => text.includes(word))) queue(node.parentNode);
+    for (const [root, { text }] of known) {
+      const lowerCase = text.toLowerCase();
+      if (words.some((word) => lowerCase.includes(word))) queue(root);
+    }
+    fields.forEach(scanField);
+  }
+
+  /** Finds what to hide in a text that changed. */
+  function scan(root: Node, { text, pieces }: ScannedText): TextPart[] {
+    let before = known.get(root);
+    if (!text && !before) return [];
+    if (!before) known.set(root, (before = { text, names: undefined, host: null, masked: [] }));
+    const label = columnHeading(root);
+    const above = isElement(root) ? rowHeadings.get(root) : undefined;
+    const { ranges: found, ...names } = memory.find(
+      text,
+      { ...(label && { label }), ...(above?.length && { above: above.join("\n") }) },
+      before.names,
+    );
+    before.text = text;
+    before.names = names.names.size ? names.names : undefined;
+    newNames.push(...names.added);
+    return found.length ? locate(pieces, found) : [];
+  }
+
+  /** Marks the elements that have something to hide, in a browser without highlights. */
+  function paintElements(root: Node, parts: TextPart[]) {
+    const text = known.get(root);
+    text?.masked.splice(0).forEach(release);
+    if (!isElement(root)) return;
+    if (codeBlocks.get(root)?.isWhole) {
+      const masked = new Set<Element>();
+      let outside = false;
+      for (const { node } of parts) {
+        const line = node.parentElement?.closest(".line");
+        if (line) masked.add(line);
+        else outside ||= node.nodeValue!.trim() !== "";
+      }
+      for (const line of root.querySelectorAll(".line"))
+        line.toggleAttribute(marker, masked.has(line));
+      root.toggleAttribute(marker, outside);
+    } else if (!root.matches("input, textarea")) {
+      const host = parts.length ? root.closest(editor) : null;
+      if (host) {
+        countMask(host, 1);
+        text?.masked.push({ owner: host });
+      } else if (!maskCounts.get(root)) {
+        root.toggleAttribute("data-broadcast-mask", parts.length > 0);
       }
     }
   }
 
-  function scan(root: Node, { text, parts }: ScannedText) {
-    const label = columnHeading(root);
-    const above = isElementOfAnyWindow(root) ? rowHeadings.get(root)?.join("\n") : undefined;
-    const { ranges: found, ...names } = memory.find(
-      text,
-      { ...(label && { label }), ...(above && { above }) },
-      namesIn.get(root),
-    );
-    namesIn.set(root, names.names);
-    newNames.push(...names.added);
-    if (!mask) {
-      if (isElementOfAnyWindow(root) && wholeCode.has(root)) {
-        const masked = new Set<Element | null | undefined>();
-        for (const { node } of locate(parts, found))
-          masked.add(node.parentElement?.closest(".line"));
-        for (const line of root.querySelectorAll(".line"))
-          line.toggleAttribute("data-broadcast-mask", masked.has(line));
-      } else if (isElementOfAnyWindow(root) && !root.matches("input, textarea")) {
-        const matched = found.length > 0;
-        const host = matched ? root.closest(editor) : null;
-        if (host) {
-          addToEditor(host);
-          ranges.set(root, [{ owner: host }]);
-        } else if (!maskedEditors.has(root)) {
-          root.toggleAttribute("data-broadcast-mask", matched);
-        }
-      }
-      return;
-    }
-    const next = locate(parts, found);
-    // Most tokens streamed into a code block leave its earlier masks where they are.
-    const previous = ranges.get(root) ?? [];
-    if (
-      previous.length === next.length &&
-      next.every(({ node, start, end }, at) => {
-        const range = previous[at]!.range;
-        return (
-          range?.startContainer === node && range.startOffset === start && range.endOffset === end
-        );
-      })
-    )
-      return;
-    clearRanges(root);
-    if (!next.length) return;
-    const host = isElementOfAnyWindow(root) ? root.closest(editor) : null;
-    const painted = next.map(({ node, start, end }): MaskedRange => {
+  /** Masks `parts` of `root`. Most changes leave the earlier masks in a text where they are. */
+  function paint(root: Node, parts: TextPart[]) {
+    const before = known.get(root);
+    if (!before || (!parts.length && !before.masked.length)) return;
+    const host = parts.length && isElement(root) ? root.closest(editor) : null;
+    const old = before.masked;
+    const isSame = (part: TextPart, { range, parent }: MaskedRange) =>
+      range!.startContainer === part.node &&
+      range!.startOffset === part.start &&
+      range!.endOffset === part.end &&
+      parent === part.node.parentNode;
+    const most = before.host === host ? Math.min(old.length, parts.length) : 0;
+    let first = 0;
+    while (first < most && isSame(parts[first]!, old[first]!)) first++;
+    let last = 0;
+    while (last < most - first && isSame(parts.at(-1 - last)!, old.at(-1 - last)!)) last++;
+    before.host = host;
+    const added = parts.slice(first, parts.length - last).map(({ node, start, end }) => {
       const range = new StaticRange({
         startContainer: node,
         startOffset: start,
         endContainer: node,
         endOffset: end,
       });
-      mask.add(range);
-      const owner = node.parentElement ?? (isShadowRootOfAnyWindow(root) ? root.host : null);
+      mask!.add(range);
+      const parent = node.parentNode;
+      let owner = node.parentElement ?? (isShadowRootOfAnyWindow(root) ? root.host : null);
       // Chips and code block headers are not editable, and the editor ignores changes in them.
-      if (host && owner?.closest(`${editor}, [contenteditable="false"]`) === host) {
-        addToEditor(host);
-        return { range, owner: host };
-      }
-      owner?.toggleAttribute("data-broadcast-highlight", true);
-      return { range, owner };
+      if (host && owner?.closest(`${editor}, [contenteditable="false"]`) === host) owner = host;
+      if (owner) countMask(owner, 1);
+      return { range, parent, owner };
     });
-    ranges.set(root, painted);
+    old.splice(first, old.length - first - last, ...added).forEach(release);
   }
 
   function flush() {
@@ -366,41 +498,53 @@ export function maskBroadcastText(doc: Document, find: BroadcastDetector) {
       headings.set(table, after);
       // The first time a table is seen, its cells are already queued.
       if (before && before.labels.join("\n") !== after.labels.join("\n")) {
-        for (const row of table.rows) if (row !== after.row) visit(row);
+        for (const row of table.rows)
+          if (row !== after.row) for (const cell of row.cells) visit(cell, queue(row));
       }
     }
     for (const rows of dirtyRows) if (rows.isConnected) readRowHeadings(rows);
+    const scanned = new Map<Node, TextPart[]>();
     const code = new Map<Element, ScannedText>();
-    for (const [pre, lines] of dirtyCode) {
-      const content = pre.isConnected && hasLines(pre) ? codeBlockText(pre) : null;
-      if (content) {
-        code.set(pre, content);
-        if (!wholeCode.has(pre)) pre.querySelectorAll(".line").forEach(clearRanges);
-        wholeCode.add(pre);
-      } else {
-        for (const line of lines) dirty.add(line);
-        if (wholeCode.delete(pre)) {
-          clearRanges(pre);
-          for (const line of pre.querySelectorAll(".line")) dirty.add(line);
+    for (const [pre, changed] of dirtyCode) {
+      let block = codeBlocks.get(pre);
+      if (pre.isConnected && hasLines(pre)) {
+        if (!block) codeBlocks.set(pre, (block = { isWhole: false, lineTexts: new WeakMap() }));
+        const content = codeBlockText(pre, block);
+        if (content) {
+          code.set(pre, content);
+          for (const text of changed) if (text !== pre) drop(text);
+          // Its lines and the text around them were scanned alone.
+          if (!block.isWhole)
+            for (const inner of pre.querySelectorAll("*")) if (known.has(inner)) drop(inner);
+          block.isWhole = true;
+          continue;
         }
+      } else codeBlocks.delete(pre);
+      if (block?.isWhole) {
+        drop(pre);
+        visit(pre, queue(pre.parentNode));
+      }
+      for (const text of changed) {
+        const outer = isElement(text) && text.closest(textBlock);
+        dirty.add(outer || text);
+        if (outer && outer !== text) drop(text);
       }
     }
-    for (const root of dirty) clearRanges(root);
     for (const root of dirty) {
-      if (!root.isConnected) continue;
       // A line that moved into a block scanned as a whole belongs to that block now.
-      if (isElementOfAnyWindow(root) && root.classList.contains("line")) {
-        const pre = root.closest("pre");
-        if (pre && wholeCode.has(pre)) continue;
-      }
-      scan(root, inlineText(root));
+      const pre = isElement(root) && root.classList.contains("line") && root.closest("pre");
+      if (!root.isConnected || (pre && codeBlocks.get(pre)?.isWhole)) drop(root);
+      else scanned.set(root, scan(root, inlineText(root, simpleBlocks.has(root))));
     }
-    for (const [pre, content] of code) scan(pre, content);
-    markEditors();
+    for (const [pre, content] of code) scanned.set(pre, scan(pre, content));
+    for (const [root, parts] of scanned) (mask ? paint : paintElements)(root, parts);
+    markElements();
     dirty.clear();
+    simpleBlocks.clear();
     dirtyCode.clear();
     dirtyTables.clear();
     dirtyRows.clear();
+    queued.clear();
     if (newNames.length) {
       queueNewNames();
       flush();
@@ -414,31 +558,73 @@ export function maskBroadcastText(doc: Document, find: BroadcastDetector) {
       "value" in node &&
       typeof node.value === "string"
     ) {
+      fields.add(node);
       const { ranges: found, added } = memory.find(node.value);
       newNames.push(...added);
       node.toggleAttribute("data-broadcast-mask", found.length > 0);
     }
   }
-  function visit(root: Node) {
-    const walker = doc.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
-    let node: Node | null = root;
-    while (node) {
-      if (node.nodeType === Node.TEXT_NODE) queue(node.parentNode);
-      else if (isElementOfAnyWindow(node)) {
-        if (ranges.has(node)) dirty.add(node);
-        scanField(node);
-        const shadow = node.shadowRoot;
-        if (shadow && node.isConnected && !observers.has(shadow)) observe(shadow);
-        if (shadow && !node.isConnected && observers.has(shadow)) {
-          // A view can empty itself just before it is removed, and disconnecting drops those changes.
-          for (const change of observers.get(shadow)!.takeRecords())
-            change.removedNodes.forEach(visit);
-          disconnect(shadow);
-          visit(shadow);
+
+  /** Queues all text in a part of the page that is new. `around` is for the text around it. */
+  function visit(root: Node, around: Surroundings) {
+    if (!isElement(root) && !isShadowRootOfAnyWindow(root)) return;
+    // In the order of the walk below, which then knows each of them without a selector.
+    const found = root.querySelectorAll(notable);
+    let next = 0;
+    function enter(element: Element, { block, code }: Surroundings) {
+      if (element.matches(textBlock)) {
+        if (block) simpleBlocks.delete(block);
+        simpleBlocks.add((block = element));
+      }
+      const name = element.localName;
+      if (name === "table") addTable(element as HTMLTableElement);
+      else if (name === "pre") {
+        code = readsLines(element) ? element : null;
+        if (code && block) {
+          simpleBlocks.delete(block);
+          block = null;
+        }
+      } else if (name === "input" || name === "textarea") scanField(element);
+      if (element.hasAttribute("data-content")) dirtyRows.add(element);
+      return { block, code };
+    }
+    function walk(node: Node, inside: Surroundings) {
+      let hasText = false;
+      for (let child = node.firstChild; child; child = child.nextSibling) {
+        if (child.nodeType === Node.TEXT_NODE) hasText = true;
+        else if (isElement(child)) {
+          const isNotable = child === found[next];
+          if (isNotable) next++;
+          arrive(child, isNotable ? enter(child, inside) : inside);
         }
       }
-      node = walker.nextNode();
+      if (hasText) queueText(node, inside);
     }
+    function arrive(element: Element, inside: Surroundings) {
+      if (known.has(element)) dirty.add(element);
+      const shadow = element.shadowRoot;
+      if (shadow && element.isConnected && !observers.has(shadow)) observe(shadow);
+      walk(element, inside);
+    }
+    if (isElement(root)) arrive(root, root.matches(notable) ? enter(root, around) : around);
+    else walk(root, around);
+  }
+
+  /** Forgets a part of the page that was removed. If it moved, it is also among what was added. */
+  function leave(root: Node) {
+    if (!root.isConnected && (isElement(root) || isShadowRootOfAnyWindow(root))) forget(root);
+  }
+  function forget(root: Element | ShadowRoot) {
+    if (known.has(root)) drop(root);
+    if (isElement(root)) fields.delete(root);
+    const shadow = isElement(root) && root.shadowRoot;
+    if (shadow && observers.has(shadow)) {
+      // A view can empty itself just before it is removed, and disconnecting drops those changes.
+      for (const change of observers.get(shadow)!.takeRecords()) change.removedNodes.forEach(leave);
+      disconnect(shadow);
+      forget(shadow);
+    }
+    for (let child = root.firstElementChild; child; child = child.nextElementSibling) forget(child);
   }
   function input(event: Event) {
     if (isElementOfAnyWindow(event.target)) scanField(event.target);
@@ -449,9 +635,10 @@ export function maskBroadcastText(doc: Document, find: BroadcastDetector) {
       if (change.type === "characterData") queue(change.target.parentNode);
       else if (change.type === "attributes") scanField(change.target);
       else {
-        queue(change.target);
-        change.removedNodes.forEach(visit);
-        change.addedNodes.forEach(visit);
+        const around = queue(change.target);
+        for (const node of change.removedNodes) leave(node);
+        for (const node of change.addedNodes)
+          visit(node, node.parentNode === change.target ? around : queue(node.parentNode));
         scanField(change.target);
       }
     }
@@ -463,7 +650,7 @@ export function maskBroadcastText(doc: Document, find: BroadcastDetector) {
     observers.set(root, observer);
     root.adoptedStyleSheets.push(sheet);
     const container = root === doc ? doc.body : root;
-    visit(container);
+    visit(container, nothing);
     observer.observe(container, {
       subtree: true,
       childList: true,
@@ -489,8 +676,8 @@ export function maskBroadcastText(doc: Document, find: BroadcastDetector) {
   flush();
   return () => {
     for (const root of observers.keys()) disconnect(root);
-    for (const root of ranges.keys()) clearRanges(root);
-    markEditors();
+    for (const root of known.keys()) drop(root);
+    markElements();
     registry?.delete("broadcast");
   };
 }
