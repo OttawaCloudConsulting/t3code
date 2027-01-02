@@ -103,6 +103,7 @@ export const BROADCAST_PACKS = [
       "other_id",
       "dob",
       "traits",
+      "health_card",
       "health_info",
       "bank",
       "fin_detail",

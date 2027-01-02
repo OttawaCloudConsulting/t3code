@@ -15,7 +15,7 @@ import { V2ItemInspector } from "../components/chat/V2ItemInspector";
 import { HighlightedSearchLine } from "../components/search/HighlightedSearchLine";
 import { ThreadSearchMatchExcerpt } from "../components/ThreadSearchMatch";
 import { MiddleTruncate } from "../components/ui/middle-truncate";
-import { maskBroadcastText } from "./useBroadcastMode";
+import { maskBroadcastText, setBroadcastFileContents } from "./useBroadcastMode";
 
 const findBasic = createBroadcastDetector(broadcastPackTypes(["basic"]), []);
 
@@ -306,3 +306,45 @@ it.each([true, false])(
     await vi.waitFor(() => expect(masked()).toEqual([]));
   },
 );
+
+it("finds a table's heading in a file view, also when only later rows are mounted", async () => {
+  const host = document.createElement("div");
+  const shadow = host.attachShadow({ mode: "open" });
+  shadow.innerHTML = "<pre><code><div data-content></div></code></pre>";
+  const rows = shadow.querySelector("[data-content]")!;
+  const lines = ["Holder,CVV", "Ann Lee,123", "Bo Ray,456", "", "Rooms,Count", "North Wing,789"];
+  const mount = (from: number, to: number) =>
+    rows.replaceChildren(
+      ...lines.slice(from - 1, to).map((line, index) => {
+        const row = document.createElement("div");
+        row.setAttribute("data-line", String(from + index));
+        row.textContent = line || "\n";
+        return row;
+      }),
+    );
+  setBroadcastFileContents(host, lines.join("\n"));
+  mount(1, 6);
+  document.body.append(host);
+  using _host = { [Symbol.dispose]: () => host.remove() };
+  const find = createBroadcastDetector(broadcastPackTypes(["pci"]), []);
+  const stop = maskBroadcastText(document, find);
+  using _mask = { [Symbol.dispose]: () => stop?.() };
+  expect(maskedTexts().sort()).toEqual(["123", "456", "Ann Lee", "Bo Ray"]);
+  mount(3, 6);
+  await vi.waitFor(() => expect(maskedTexts().sort()).toEqual(["456", "Bo Ray"]));
+});
+
+it("hides a name in text that was already on the page before its label", async () => {
+  const note = document.createElement("p");
+  note.textContent = "Ann Lee called.";
+  document.body.append(note);
+  using _note = { [Symbol.dispose]: () => note.remove() };
+  const find = createBroadcastDetector(broadcastPackTypes(["hipaa"]), []);
+  const stop = maskBroadcastText(document, find);
+  using _mask = { [Symbol.dispose]: () => stop?.() };
+  expect(maskedTexts()).toEqual([]);
+  const record = document.createElement("p");
+  record.textContent = "Patient: Ann Lee";
+  note.after(record);
+  await vi.waitFor(() => expect(maskedTexts()).toEqual(["Ann Lee", "Ann Lee"]));
+});

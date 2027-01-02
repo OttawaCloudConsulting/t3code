@@ -5,6 +5,8 @@ type ValueSource = "bare" | "assignment" | "quoted" | "column";
 export interface Field {
   readonly label: RegExp;
   readonly numbered?: boolean;
+  /** A full name found by this label is hidden wherever else it appears. */
+  readonly repeats?: boolean;
   readonly value: RegExp;
   readonly quoted?: RegExp;
   readonly valid?: (value: string, source: ValueSource) => boolean;
@@ -136,6 +138,7 @@ export const rules: Record<BroadcastTypeId, Rule> = {
     ],
     fields: [
       {
+        repeats: true,
         label:
           /(?:first|last|given|family|full|sur|maiden|legal|middle|preferred) (?:names?|nm)|forenames?|surname|vorname|nachname|nom|prénom|patient|attending|driver|employee|contact|applicant|borrower|claimant|guardian|spouse|respondent|attn|attendees?|present|cardholder|holder/,
         value: person,
@@ -340,11 +343,14 @@ export const rules: Record<BroadcastTypeId, Rule> = {
       { label: /exp(?:iry|iration)? month/, value: /^(?:0?[1-9]|1[0-2])\b/ },
       { label: /exp(?:iry|iration)? year/, value: /^(?:20)?\d{2}\b/ },
       {
+        repeats: true,
         label: /card holder(?: name)?|name on card|holder/,
         value:
           /^\p{L}[\p{L}\p{M}'’.-]{0,38}(?: \p{L}[\p{L}\p{M}'’.-]{0,38}){0,4}(?![\p{L}\p{M}\d_])/u,
         valid: (v, s) =>
-          s === "bare" ? person.test(v) : v.includes(" ") || /^\p{Lu}\p{L}+$/u.test(v),
+          s === "bare"
+            ? person.exec(v)?.[0].includes(" ") === true
+            : v.includes(" ") || /^\p{Lu}\p{L}+$/u.test(v),
       },
     ],
   },
@@ -445,6 +451,7 @@ export const rules: Record<BroadcastTypeId, Rule> = {
     patterns: [/\b(?:Project|Operation) \p{Lu}[\p{L}-]{2,36}(?: \p{Lu}[\p{L}-]{2,36}){0,2}/gu],
     fields: [
       {
+        repeats: true,
         label: /client(?: name)?|customer|bill to|project|account name|codename|engagement|kunde/,
         value:
           /^\p{Lu}[\p{L}\d&'’.-]{1,35}(?: (?:&|\p{Lu}[\p{L}\d'’.-]{1,35})){0,6}(?![\p{L}\d_<(]|\.\p{L})/u,

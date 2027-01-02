@@ -3,6 +3,7 @@ import type { FileOptions } from "@pierre/diffs/react";
 import { type ClipboardEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
 
 import { StyledDiffCodeView } from "~/components/diffs/StyledDiffCodeView";
+import { setBroadcastFileContents } from "~/hooks/useBroadcastMode";
 import { useClientSettings } from "~/hooks/useSettings";
 import { useRenderedAppearance } from "~/hooks/useTheme";
 import { useDiffThemeName } from "~/lib/diffRendering";
@@ -120,6 +121,7 @@ export default function ReadOnlySourcePreview(props: {
     instance: FileInstance<unknown, undefined> | FileDiff<unknown, undefined>,
     phase: PostRenderPhase,
   ) => {
+    setBroadcastFileContents(node, text);
     if (phase !== "unmount" && node.shadowRoot) selection.render(node.shadowRoot, rows);
     if (onPostRender && "file" in instance) return onPostRender(node, instance, phase);
   };

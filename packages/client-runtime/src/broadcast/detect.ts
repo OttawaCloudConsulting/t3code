@@ -4,6 +4,10 @@ import { rules, type Field } from "./rules.ts";
 export interface BroadcastTextContext {
   /** The label that describes the whole text, such as its table column's heading. */
   readonly label?: string;
+  /** The first lines of the table or statement that the text continues, without its own line. */
+  readonly above?: string;
+  /** Receives each full name that a label identified, such as the one after "Patient:". */
+  readonly onName?: (name: string) => void;
 }
 
 /** Returns sorted, non-overlapping `[start, end)` ranges of `text` to hide. */
@@ -13,6 +17,14 @@ export type BroadcastDetector = (
 ) => ReadonlyArray<readonly [start: number, end: number]>;
 
 type Range = [start: number, end: number];
+
+interface Found {
+  readonly ranges: Range[];
+  readonly onName?: BroadcastTextContext["onName"];
+}
+
+// One capitalized word is too often an ordinary word to hide it without its label.
+const fullName = /^\p{Lu}\S*(?: (?:&|\p{Lu}\S*))+$/u;
 
 function merge(ranges: Range[]) {
   ranges.sort((a, b) => a[0] - b[0]);
@@ -59,7 +71,7 @@ function headerFields(fields: readonly CompiledField[], label: string) {
 }
 
 function addValue(
-  ranges: Range[],
+  found: Found,
   field: Field,
   raw: string,
   start: number,
@@ -77,10 +89,11 @@ function addValue(
   }
   if (field.valid && !field.valid(value, quoted ? "quoted" : source)) return;
   const at = start + prefix.length;
-  ranges.push([at, at + value.length]);
+  found.ranges.push([at, at + value.length]);
+  if (field.repeats && source !== "bare" && fullName.test(value)) found.onName?.(value);
 }
 
-function inlineValues(text: string, field: CompiledField, ranges: Range[]) {
+function inlineValues(text: string, field: CompiledField, found: Found) {
   for (const match of text.matchAll(field.inline)) {
     const before = text[match.index - 1];
     if (before && /[a-z\d]/i.test(before) && !(/[a-z]/.test(before) && /[A-Z]/.test(match[0][0]!)))
@@ -94,7 +107,7 @@ function inlineValues(text: string, field: CompiledField, ranges: Range[]) {
     if (!separator || (separator.endsWith(".") && !/^[A-Z\d]/.test(rest.slice(separator.length))))
       continue;
     addValue(
-      ranges,
+      found,
       field,
       rest.slice(separator.length),
       start + separator.length,
@@ -115,7 +128,7 @@ function cells(line: string, separator: RegExp) {
   return row;
 }
 
-function tableValues(text: string, fields: readonly CompiledField[], ranges: Range[]) {
+function tableValues(text: string, fields: readonly CompiledField[], found: Found) {
   const aligned = / {2,}/g;
   let columns: Field[][] | undefined;
   let separator = /\|/g;
@@ -137,7 +150,7 @@ function tableValues(text: string, fields: readonly CompiledField[], ranges: Ran
       if (row.length === columns.length) {
         for (const [i, cell] of row.entries()) {
           for (const field of columns[i]!)
-            addValue(ranges, field, cell.value, at + cell.offset, "column");
+            addValue(found, field, cell.value, at + cell.offset, "column");
         }
         continue;
       }
@@ -165,7 +178,7 @@ function tableValues(text: string, fields: readonly CompiledField[], ranges: Ran
   }
 }
 
-function insertValues(text: string, fields: readonly CompiledField[], ranges: Range[]) {
+function insertValues(text: string, fields: readonly CompiledField[], found: Found) {
   const insert = /\binsert\s+into\s+[\w."\x60[\]]+\s*\(([\w\s,"\x60[\]]+)\)\s*values\b/gi;
   const cell = /\s*(?:\)\s*,\s*)?([,(])\s*('(?:[^']|'')*'|"[^"]*"|[^'"(),\s][^,()]*)/gy;
   for (const match of text.matchAll(insert)) {
@@ -176,7 +189,7 @@ function insertValues(text: string, fields: readonly CompiledField[], ranges: Ra
       if (m[1] === "(") i = 0;
       const value = m[2]!;
       for (const field of columns[i++] ?? [])
-        addValue(ranges, field, value, cell.lastIndex - value.length, "column");
+        addValue(found, field, value, cell.lastIndex - value.length, "column");
     }
   }
 }
@@ -220,14 +233,58 @@ export function createBroadcastDetector(
       }
     }
     if (fields.length) {
+      const found: Found = { ranges, ...(context?.onName && { onName: context.onName }) };
       if (context?.label) {
         for (const field of headerFields(fields, context.label))
-          addValue(ranges, field, text, 0, "column");
+          addValue(found, field, text, 0, "column");
       }
-      for (const field of fields) inlineValues(text, field, ranges);
-      if (text.includes("\n")) tableValues(text, fields, ranges);
-      if (/\binsert\b/i.test(text)) insertValues(text, fields, ranges);
+      for (const field of fields) inlineValues(text, field, found);
+      if (text.includes("\n")) tableValues(text, fields, found);
+      if (/\binsert\b/i.test(text)) insertValues(text, fields, found);
+      if (context?.above) {
+        const lead = context.above + "\n";
+        const joined: Found = { ...found, ranges: [] };
+        tableValues(lead + text, fields, joined);
+        if (/\binsert\b/i.test(lead)) insertValues(lead + text, fields, joined);
+        for (const [start, end] of joined.ranges)
+          if (start >= lead.length) ranges.push([start - lead.length, end - lead.length]);
+      }
     }
     return merge(ranges);
+  };
+}
+
+const maxNames = 200;
+
+/** Hides a full name everywhere once a label has identified it, like `Patient: Ann Lee`. */
+export function createNameMemory(detect: BroadcastDetector) {
+  const names = new Set<string>();
+  let repeated: BroadcastDetector | undefined;
+  return {
+    /** Like the detector. `previous` has the names this text held before it changed. */
+    find(text: string, context?: BroadcastTextContext, previous?: ReadonlySet<string>) {
+      const current = new Set<string>();
+      const ranges = detect(text, { ...context, onName: (name) => current.add(name) });
+      const added = [...current].filter((name) => !names.has(name));
+      if (added.length) {
+        // A name that is still being written, such as "Ann Le", gives way to the longer one.
+        for (const old of previous ?? [])
+          if (!current.has(old) && added.some((name) => name.startsWith(old))) names.delete(old);
+        for (const name of added) names.add(name);
+        for (const oldest of names) {
+          if (names.size <= maxNames) break;
+          names.delete(oldest);
+        }
+        repeated = createBroadcastDetector(new Set(), [...names]);
+      }
+      const again = repeated?.(text) ?? [];
+      return {
+        ranges: again.length
+          ? merge([...ranges, ...again].map(([start, end]): Range => [start, end]))
+          : ranges,
+        names: current,
+        added,
+      };
+    },
   };
 }

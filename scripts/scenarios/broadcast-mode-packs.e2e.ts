@@ -6,6 +6,7 @@ import { test, WEB } from "./t3.ts";
 const MESSAGE = [
   "Order for Name on card: Priya Example, card 4242 4242 4242 4242, CVV: 123.",
   "Patient MRN: 00482913, DOB: 1984-03-12, call 613-555-0142.",
+  "Later, Priya Example confirmed by phone.",
   "Email priya@example.com about the Blue Heron rollout.",
   "The build took 42 seconds on version 1.24.3.",
 ].join("\n\n");
@@ -50,6 +51,13 @@ test(
       "Blue Heron",
     ])
       expect(hidden).toContain(value);
+    // Only the label in the first line says that this is a name.
+    const repeated = await browser.evaluate(() =>
+      Array.from(CSS.highlights.get("broadcast") ?? []).some((range) =>
+        range.startContainer.textContent?.startsWith("Later, Priya Example"),
+      ),
+    );
+    expect(repeated).toBe(true);
     expect(hidden.join("\n")).not.toContain("1.24.3");
   },
 );

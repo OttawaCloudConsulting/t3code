@@ -1,9 +1,14 @@
 import broadcastCss from "./broadcast.css?inline";
-import { createBroadcastDetector, type BroadcastDetector } from "@t3tools/client-runtime/broadcast";
+import {
+  createBroadcastDetector,
+  createNameMemory,
+  type BroadcastDetector,
+} from "@t3tools/client-runtime/broadcast";
 import { BROADCAST_GROUPS, broadcastPackTypes } from "@t3tools/client-runtime/broadcast-catalog";
 import type { ClientSettings } from "@t3tools/contracts/settings";
 import { isElementOfAnyWindow, isShadowRootOfAnyWindow } from "~/lib/ownerWindow";
 import { useLayoutEffect } from "react";
+import { useEnvironmentIdentities } from "~/state/environments";
 import { useClientSettings, useClientSettingsHydrated } from "./useSettings";
 
 // Scan each chip separately so a recording's 1:07 and the next $ don't form a price.
@@ -106,6 +111,34 @@ function locate(parts: TextPart[], found: ReturnType<BroadcastDetector>) {
   return next;
 }
 
+// A Markdown table's fence, heading and divider.
+const maxLinesAbove = 3;
+const fileContents = new WeakMap<Element, string>();
+
+/**
+ * Gives a file view's whole text to Broadcast mode. The view mounts only the rows near the
+ * viewport, so a table's heading can be missing from the page.
+ */
+export function setBroadcastFileContents(host: Element, contents: string | undefined) {
+  if (contents === undefined) fileContents.delete(host);
+  else fileContents.set(host, contents);
+}
+
+/** The first lines of the paragraph that continues at line `number`, which starts at 1. */
+function linesAbove(contents: string, number: number) {
+  let lines: string[] = [];
+  let start = 0;
+  for (let line = 1; line < number; line++) {
+    const end = contents.indexOf("\n", start);
+    if (end < 0) break;
+    const blank = end === start || (end === start + 1 && contents[start] === "\r");
+    if (blank) lines = [];
+    else if (lines.length < maxLinesAbove) lines.push(contents.slice(start, end).trimEnd());
+    start = end + 1;
+  }
+  return lines;
+}
+
 /** The heading row and its texts. Merged headings do not line up with their columns. */
 function readHeadings(table: HTMLTableElement) {
   const row = table.tHead?.rows[0] ?? table.rows[0];
@@ -119,6 +152,9 @@ function readHeadings(table: HTMLTableElement) {
 export function maskBroadcastText(doc: Document, find: BroadcastDetector) {
   const view = doc.defaultView;
   if (!view) return;
+  const memory = createNameMemory(find);
+  const namesIn = new WeakMap<Node, ReadonlySet<string>>();
+  let newNames: string[] = [];
   const { StaticRange } = view;
   const registry = view.CSS.highlights;
   const mask = registry && new view.Highlight();
@@ -142,6 +178,9 @@ export function maskBroadcastText(doc: Document, find: BroadcastDetector) {
   const dirtyCode = new Map<Element, Set<Node>>();
   const wholeCode = new WeakSet<Element>();
   const dirtyTables = new Set<HTMLTableElement>();
+  // File and diff views draw each line as its own row. A row keeps the lines that head its table.
+  const dirtyRows = new Set<Element>();
+  const rowHeadings = new WeakMap<Element, string[]>();
   const headings = new WeakMap<Element, ReturnType<typeof readHeadings>>();
   function queue(container: Node | null) {
     if (!container) return;
@@ -152,6 +191,8 @@ export function maskBroadcastText(doc: Document, find: BroadcastDetector) {
     const block = container.closest(textBlock) ?? container;
     const table = container.closest("table");
     if (table) dirtyTables.add(table);
+    const rows = container.closest("[data-content]");
+    if (rows) dirtyRows.add(rows);
     const pre = container.closest("pre");
     if (pre && (hasLines(pre) || wholeCode.has(pre))) {
       let lines = dirtyCode.get(pre);
@@ -198,9 +239,68 @@ export function maskBroadcastText(doc: Document, find: BroadcastDetector) {
     return heading.labels[cell.cellIndex] || undefined;
   }
 
+  /** Gives each row of a file or diff the first lines of its paragraph. */
+  function readRowHeadings(rows: Element) {
+    const root = rows.getRootNode();
+    const contents = isShadowRootOfAnyWindow(root) ? fileContents.get(root.host) : undefined;
+    let above: string[] | undefined;
+    const children = Array.from(rows.children);
+    for (const [index, row] of children.entries()) {
+      if (row.hasAttribute("data-separator")) {
+        above = [];
+        continue;
+      }
+      if (!row.hasAttribute("data-line")) continue;
+      const text = row.textContent.trimEnd();
+      if (!above && contents !== undefined)
+        above = linesAbove(contents, Number(row.getAttribute("data-line")));
+      // A diff does not hold its whole text, so its rows pass on what they knew before scrolling.
+      if (!above) {
+        for (const next of children.slice(index)) {
+          if (next.hasAttribute("data-separator") || !next.textContent.trim()) break;
+          above = rowHeadings.get(next);
+          if (above) break;
+        }
+        above ??= [];
+      }
+      if (!text) above = [];
+      const before = rowHeadings.get(row);
+      if ((before ?? []).join("\n") !== above.join("\n")) dirty.add(row);
+      rowHeadings.set(row, above);
+      if (text && above.length < maxLinesAbove) above = [...above, text];
+    }
+  }
+
+  /** Scans every text that may hold a name that was just learned. */
+  function queueNewNames() {
+    const words = newNames.map((name) => name.split(" ", 1)[0]!.toLowerCase());
+    newNames = [];
+    for (const root of observers.keys()) {
+      const walker = doc.createTreeWalker(
+        root === doc ? doc.body : root,
+        NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT,
+      );
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (node.nodeType !== Node.TEXT_NODE) {
+          scanField(node);
+          continue;
+        }
+        const text = node.nodeValue!.toLowerCase();
+        if (words.some((word) => text.includes(word))) queue(node.parentNode);
+      }
+    }
+  }
+
   function scan(root: Node, { text, parts }: ScannedText) {
     const label = columnHeading(root);
-    const found = find(text, label ? { label } : undefined);
+    const above = isElementOfAnyWindow(root) ? rowHeadings.get(root)?.join("\n") : undefined;
+    const { ranges: found, ...names } = memory.find(
+      text,
+      { ...(label && { label }), ...(above && { above }) },
+      namesIn.get(root),
+    );
+    namesIn.set(root, names.names);
+    newNames.push(...names.added);
     if (!mask) {
       if (isElementOfAnyWindow(root) && wholeCode.has(root)) {
         const masked = new Set<Element | null | undefined>();
@@ -266,6 +366,7 @@ export function maskBroadcastText(doc: Document, find: BroadcastDetector) {
         for (const row of table.rows) if (row !== after.row) visit(row);
       }
     }
+    for (const rows of dirtyRows) if (rows.isConnected) readRowHeadings(rows);
     const code = new Map<Element, ScannedText>();
     for (const [pre, lines] of dirtyCode) {
       const content = pre.isConnected && hasLines(pre) ? codeBlockText(pre) : null;
@@ -296,6 +397,11 @@ export function maskBroadcastText(doc: Document, find: BroadcastDetector) {
     dirty.clear();
     dirtyCode.clear();
     dirtyTables.clear();
+    dirtyRows.clear();
+    if (newNames.length) {
+      queueNewNames();
+      flush();
+    }
   }
 
   function scanField(node: Node) {
@@ -305,7 +411,9 @@ export function maskBroadcastText(doc: Document, find: BroadcastDetector) {
       "value" in node &&
       typeof node.value === "string"
     ) {
-      node.toggleAttribute("data-broadcast-mask", find(node.value).length > 0);
+      const { ranges: found, added } = memory.find(node.value);
+      newNames.push(...added);
+      node.toggleAttribute("data-broadcast-mask", found.length > 0);
     }
   }
   function visit(root: Node) {
@@ -399,21 +507,28 @@ function sharedDetector(types: typeof allTypes, words: ReadonlyArray<string>) {
   return shared.find;
 }
 
-function selectDetector(settings: ClientSettings) {
+function selectDetector(settings: ClientSettings, machines: ReadonlyArray<string>) {
   if (!settings.broadcastMode) return null;
   const locked = broadcastPackTypes(settings.broadcastPacks);
+  const types = allTypes.filter(
+    (type) => locked.has(type) || settings.broadcastTypes.includes(type),
+  );
   return sharedDetector(
-    allTypes.filter((type) => locked.has(type) || settings.broadcastTypes.includes(type)),
-    settings.broadcastWords,
+    types,
+    types.includes("host") ? [...settings.broadcastWords, ...machines] : settings.broadcastWords,
   );
 }
 
-// Until the saved choices are known, hide every type.
-const selectEverything = () => sharedDetector(allTypes, []);
-
 export function useBroadcastMode(view: Window) {
   const hydrated = useClientSettingsHydrated();
-  const find = useClientSettings(hydrated ? selectDetector : selectEverything);
+  // A machine called "Work" keeps its name, or the word would disappear from every sentence.
+  const machines = useEnvironmentIdentities()
+    .map(({ label }) => label)
+    .filter((label) => /[^\p{L}]/u.test(label.trim()));
+  // Until the saved choices are known, hide every type.
+  const find = useClientSettings((settings) =>
+    hydrated ? selectDetector(settings, machines) : sharedDetector(allTypes, machines),
+  );
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- register highlights in each window before it paints
   useLayoutEffect(() => (find ? maskBroadcastText(view.document, find) : undefined), [find, view]);
   return find !== null;

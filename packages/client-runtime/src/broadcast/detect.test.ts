@@ -1,7 +1,7 @@
 import { expect, it } from "vite-plus/test";
 
 import { BROADCAST_GROUPS, broadcastPackTypes, type BroadcastTypeId } from "./catalog.ts";
-import { createBroadcastDetector } from "./detect.ts";
+import { createBroadcastDetector, createNameMemory } from "./detect.ts";
 
 const all = new Set(BROADCAST_GROUPS.flatMap((group) => group.types.map((type) => type.id)));
 const basic = broadcastPackTypes(["basic"]);
@@ -162,4 +162,32 @@ it("reaches the end of long unfinished input and coalesces adjacent matches", ()
     expect(ranges.length).toBeLessThanOrEqual(2);
     expect(ranges.at(-1)).toEqual([text.length + 1, text.length + 10]);
   }
+});
+
+it("hides a labelled full name wherever it appears next, but not single words or headings", () => {
+  const packs = createBroadcastDetector(broadcastPackTypes(["pci", "cui"]), []);
+  const memory = createNameMemory(packs);
+  const hidden = (text: string, previous?: ReadonlySet<string>) =>
+    memory.find(text, undefined, previous).ranges.map(([s, e]) => text.slice(s, e));
+  expect(hidden("Ann Lee paid Blue Heron Ltd.")).toEqual([]);
+  const typing = memory.find("Cardholder: Ann Le");
+  expect(hidden("Cardholder: Ann Lee", typing.names)).toEqual(["Ann Lee"]);
+  expect(hidden("Client: Blue Heron Ltd")).toEqual(["Blue Heron Ltd"]);
+  expect(hidden("Client: Chrome")).toEqual(["Chrome"]);
+  expect(hidden("ANN LEE paid Blue Heron Ltd in Chrome. Ann Le")).toEqual([
+    "ANN LEE",
+    "Blue Heron Ltd",
+  ]);
+  expect(hidden("Cardholder     Card number          CVV")).toEqual([]);
+});
+
+it("reads a table row with the heading above it, without joining other values to that heading", () => {
+  const detect = createBroadcastDetector(broadcastPackTypes(["basic", "pci"]), []);
+  const row = "Ann Lee  4242 4242 4242 4242  737";
+  expect(detect(row, { above: "Cardholder  Card number  CVV" })).toEqual([
+    [0, 7],
+    [9, 28],
+    [30, 33],
+  ]);
+  expect(detect("abcdefgh", { above: "token:" })).toEqual([]);
 });
