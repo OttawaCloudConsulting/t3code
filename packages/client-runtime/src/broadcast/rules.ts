@@ -339,7 +339,8 @@ export const rules: Record<BroadcastTypeId, Rule> = {
       { label: /exp(?:iry|iration)? year/, value: /^(?:20)?\d{2}\b/ },
       {
         label: /card holder(?: name)?|name on card|holder/,
-        value: new RegExp(person.source, "iu"),
+        value:
+          /^\p{L}[\p{L}\p{M}'’.-]{0,38}(?: \p{L}[\p{L}\p{M}'’.-]{0,38}){0,4}(?![\p{L}\p{M}\d_])/u,
         valid: (v, s) =>
           s === "bare" ? person.test(v) : v.includes(" ") || /^\p{Lu}\p{L}+$/u.test(v),
       },
