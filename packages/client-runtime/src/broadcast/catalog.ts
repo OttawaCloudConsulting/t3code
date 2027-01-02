@@ -72,7 +72,7 @@ export const BROADCAST_GROUPS = [
     id: "business",
     label: msg("Confidential business"),
     types: [
-      { id: "business", label: msg("Client and project names") },
+      { id: "business", label: msg("Business details") },
       { id: "marking", label: msg("Classification markings") },
     ],
   },
