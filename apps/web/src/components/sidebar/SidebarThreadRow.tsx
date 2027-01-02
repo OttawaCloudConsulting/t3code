@@ -1587,6 +1587,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                       : "text-secondary-label/70",
               ),
       )}
+      data-broadcast-text
       dir={textDirection(thread.title)}
     >
       {thread.title}
@@ -1849,6 +1850,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               "truncate font-normal text-secondary-label text-xs",
               sidebarRowItemFlexClassName(token, titleStretches),
             )}
+            data-broadcast-text
             dir={textDirection(props.projectDisplayName)}
           >
             {props.projectDisplayName}
@@ -1866,7 +1868,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             )}
           >
             {environmentIcon}
-            <span className="min-w-0 truncate" dir={textDirection(props.environmentLabel)}>
+            <span
+              data-broadcast-text
+              className="min-w-0 truncate"
+              dir={textDirection(props.environmentLabel)}
+            >
               {props.environmentLabel}
             </span>
           </span>
@@ -2783,6 +2789,7 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
                     ? "text-secondary-label/70 group-hover/sidebar-row:text-foreground"
                     : "text-foreground",
               )}
+              data-broadcast-text
               dir={textDirection(thread.title)}
             >
               {thread.title}
