@@ -1,4 +1,7 @@
 import broadcastCss from "./broadcast.css?inline";
+import { createBroadcastDetector, type BroadcastDetector } from "@t3tools/client-runtime/broadcast";
+import { BROADCAST_GROUPS, broadcastPackTypes } from "@t3tools/client-runtime/broadcast-catalog";
+import type { ClientSettings } from "@t3tools/contracts/settings";
 import { isElementOfAnyWindow, isShadowRootOfAnyWindow } from "~/lib/ownerWindow";
 import { useLayoutEffect } from "react";
 import { useClientSettings, useClientSettingsHydrated } from "./useSettings";
@@ -12,9 +15,23 @@ const textBlock = `p, .line, [data-line], li, td, th, h1, h2, h3, h4, h5, h6, bl
 // Not [contenteditable]: dictation makes the composer read-only, and the mask must not change then.
 const editor = ".ProseMirror";
 
-function inlineText(root: Node) {
+// A longer code block is scanned line by line, because every streamed token scans the whole text.
+const maxCodeBlockLength = 20_000;
+
+interface TextPart {
+  node: Node;
+  start: number;
+  end: number;
+}
+
+interface ScannedText {
+  text: string;
+  parts: TextPart[];
+}
+
+function inlineText(root: Node): ScannedText {
   const block = isElementOfAnyWindow(root) && root.matches(textBlock);
-  const parts: Array<{ node: Node; start: number; end: number }> = [];
+  const parts: TextPart[] = [];
   let text = "";
   function collect(node: Node) {
     if (node.nodeType === Node.TEXT_NODE) {
@@ -33,21 +50,73 @@ function inlineText(root: Node) {
   return { text, parts };
 }
 
-const sensitive = new RegExp(
-  [
-    /[\w.+%-]{1,64}@[\w.-]+\.[a-z]{2,}/,
-    /\b(?:\d{1,3}\.){3}\d{1,3}\b/,
-    /(?:[\da-f]{0,4}:){3,7}[\da-f]{0,4}|[\da-f]{0,4}::[\da-f]{1,4}\b/,
-    /\b(?:sk[-_]|gh[pousr]_|github_pat_|glpat-|xox[baprs]-|AIza|AKIA|npm_|hf_)[\w-]{8,}/,
-    /\b(?:bearer\s+|[\w-]{0,64}(?:api[_-]?key|token|password|secret)\b["']?\s*[:=]\s*["']?)[\w.+/%=~-]{6,}/,
-    /(?:US\$|[$€£])\s?\d[\d,.\u00a0\u202f]*|\b\d[\d,.\u00a0\u202f]{0,32}\s?(?:US\$|\$US\b|[$€£]|USD\b)/,
-  ]
-    .map((pattern) => pattern.source)
-    .join("|"),
-  "gi",
-);
+/** Whether a `<pre>` holds `.line` elements. Checks only the first one: this runs for every text. */
+function hasLines(pre: Element) {
+  const first = pre.firstElementChild;
+  const line = first?.localName === "code" ? first.firstElementChild : first;
+  return line?.classList.contains("line") ?? false;
+}
 
-export function maskBroadcastText(doc: Document) {
+/** All lines of a code block as one text, or null when it is too long to scan as one. */
+function codeBlockText(pre: Element): ScannedText | null {
+  const parts: TextPart[] = [];
+  let text = "";
+  let atLineStart = true;
+  function collect(node: Node): boolean {
+    if (node.nodeType === Node.TEXT_NODE) {
+      const value = node.nodeValue ?? "";
+      if (!value) return true;
+      const start = text.length;
+      text += value;
+      parts.push({ node, start, end: text.length });
+      atLineStart = value.endsWith("\n");
+      return text.length <= maxCodeBlockLength;
+    }
+    if (!atLineStart && isElementOfAnyWindow(node) && node.classList.contains("line")) {
+      text += "\n";
+      atLineStart = true;
+    }
+    for (let child = node.firstChild; child; child = child.nextSibling) {
+      if (!collect(child)) return false;
+    }
+    return true;
+  }
+  return collect(pre) ? { text, parts } : null;
+}
+
+/** The pieces of `parts` inside `found`, with offsets in each piece's own text node. */
+function locate(parts: TextPart[], found: ReturnType<BroadcastDetector>) {
+  const next: TextPart[] = [];
+  let index = 0;
+  for (const [start, end] of found) {
+    while (index < parts.length) {
+      const part = parts[index]!;
+      if (part.start >= end) break;
+      if (part.end > start && part.end > part.start) {
+        next.push({
+          node: part.node,
+          start: Math.max(0, start - part.start),
+          end: Math.min(part.end, end) - part.start,
+        });
+      }
+      if (part.end >= end) break;
+      index++;
+    }
+  }
+  return next;
+}
+
+/** The heading row and its texts. Merged headings do not line up with their columns. */
+function readHeadings(table: HTMLTableElement) {
+  const row = table.tHead?.rows[0] ?? table.rows[0];
+  const cells = row ? Array.from(row.cells) : [];
+  const usable = cells.every((cell) => cell.localName === "th" && cell.colSpan === 1);
+  if (!usable) return { row: undefined, labels: [] };
+  return { row, labels: cells.map((cell) => cell.textContent.trim()) };
+}
+
+/** Hides what `find` matches in `doc` until the returned function is called. */
+export function maskBroadcastText(doc: Document, find: BroadcastDetector) {
   const view = doc.defaultView;
   if (!view) return;
   const { StaticRange } = view;
@@ -69,10 +138,30 @@ export function maskBroadcastText(doc: Document) {
 
   // Rich text and syntax highlighting can split a single credential across inline spans.
   const dirty = new Set<Node>();
+  // Each changed code block with its changed lines, which are scanned alone if the block is long.
+  const dirtyCode = new Map<Element, Set<Node>>();
+  const wholeCode = new WeakSet<Element>();
+  const dirtyTables = new Set<HTMLTableElement>();
+  const headings = new WeakMap<Element, ReturnType<typeof readHeadings>>();
   function queue(container: Node | null) {
     if (!container) return;
-    const block = isElementOfAnyWindow(container) && container.closest(textBlock);
-    dirty.add(block || container);
+    if (!isElementOfAnyWindow(container)) {
+      dirty.add(container);
+      return;
+    }
+    const block = container.closest(textBlock) ?? container;
+    const table = container.closest("table");
+    if (table) dirtyTables.add(table);
+    const pre = container.closest("pre");
+    if (pre && (hasLines(pre) || wholeCode.has(pre))) {
+      let lines = dirtyCode.get(pre);
+      if (!lines) dirtyCode.set(pre, (lines = new Set()));
+      if (block.classList.contains("line")) {
+        lines.add(block);
+        return;
+      }
+    }
+    dirty.add(block);
   }
 
   function clearRanges(root: Node) {
@@ -97,60 +186,108 @@ export function maskBroadcastText(doc: Document) {
     }
   }
 
-  function flush() {
-    for (const root of dirty) clearRanges(root);
-    for (const root of dirty) {
-      if (!root.isConnected) continue;
-      const { text, parts } = inlineText(root);
-      if (!mask) {
-        if (isElementOfAnyWindow(root) && !root.matches("input, textarea")) {
-          const matched = text.search(sensitive) >= 0;
-          const host = matched ? root.closest(editor) : null;
-          if (host) {
-            addToEditor(host);
-            ranges.set(root, [{ owner: host }]);
-          } else if (!maskedEditors.has(root)) {
-            root.toggleAttribute("data-broadcast-mask", matched);
-          }
-        }
-        continue;
-      }
-      const painted: MaskedRange[] = [];
-      let index = 0;
-      for (const match of text.matchAll(sensitive)) {
-        const end = match.index + match[0].length;
-        while (index < parts.length) {
-          const part = parts[index]!;
-          if (part.start >= end) break;
-          if (part.end > match.index && part.end > part.start) {
-            const range = new StaticRange({
-              startContainer: part.node,
-              startOffset: Math.max(0, match.index - part.start),
-              endContainer: part.node,
-              endOffset: Math.min(part.end, end) - part.start,
-            });
-            mask.add(range);
-            const owner =
-              part.node.parentElement ?? (isShadowRootOfAnyWindow(root) ? root.host : null);
-            painted.push({ range, owner });
-          }
-          if (part.end >= end) break;
-          index++;
-        }
-      }
-      if (!painted.length) continue;
-      const host = isElementOfAnyWindow(root) ? root.closest(editor) : null;
-      for (const part of painted) {
-        // Chips and code block headers are not editable, and the editor ignores changes in them.
-        if (host && part.owner?.closest(`${editor}, [contenteditable="false"]`) === host) {
-          part.owner = host;
+  function columnHeading(root: Node) {
+    const cell = isElementOfAnyWindow(root)
+      ? root.closest<HTMLTableCellElement>("td, th")
+      : undefined;
+    const row = cell?.closest("tr");
+    const table = row?.closest("table");
+    const heading = table && headings.get(table);
+    if (!cell || !row || !heading?.labels.length || row === heading.row) return;
+    if (Array.from(row.cells).some((other) => other.colSpan > 1)) return;
+    return heading.labels[cell.cellIndex] || undefined;
+  }
+
+  function scan(root: Node, { text, parts }: ScannedText) {
+    const label = columnHeading(root);
+    const found = find(text, label ? { label } : undefined);
+    if (!mask) {
+      if (isElementOfAnyWindow(root) && wholeCode.has(root)) {
+        const masked = new Set<Element | null | undefined>();
+        for (const { node } of locate(parts, found))
+          masked.add(node.parentElement?.closest(".line"));
+        for (const line of root.querySelectorAll(".line"))
+          line.toggleAttribute("data-broadcast-mask", masked.has(line));
+      } else if (isElementOfAnyWindow(root) && !root.matches("input, textarea")) {
+        const matched = found.length > 0;
+        const host = matched ? root.closest(editor) : null;
+        if (host) {
           addToEditor(host);
-        } else part.owner?.toggleAttribute("data-broadcast-highlight", true);
+          ranges.set(root, [{ owner: host }]);
+        } else if (!maskedEditors.has(root)) {
+          root.toggleAttribute("data-broadcast-mask", matched);
+        }
       }
-      ranges.set(root, painted);
+      return;
     }
+    const next = locate(parts, found);
+    // Most tokens streamed into a code block leave its earlier masks where they are.
+    const previous = ranges.get(root) ?? [];
+    if (
+      previous.length === next.length &&
+      next.every(({ node, start, end }, at) => {
+        const range = previous[at]!.range;
+        return (
+          range?.startContainer === node && range.startOffset === start && range.endOffset === end
+        );
+      })
+    )
+      return;
+    clearRanges(root);
+    if (!next.length) return;
+    const host = isElementOfAnyWindow(root) ? root.closest(editor) : null;
+    const painted = next.map(({ node, start, end }): MaskedRange => {
+      const range = new StaticRange({
+        startContainer: node,
+        startOffset: start,
+        endContainer: node,
+        endOffset: end,
+      });
+      mask.add(range);
+      const owner = node.parentElement ?? (isShadowRootOfAnyWindow(root) ? root.host : null);
+      // Chips and code block headers are not editable, and the editor ignores changes in them.
+      if (host && owner?.closest(`${editor}, [contenteditable="false"]`) === host) {
+        addToEditor(host);
+        return { range, owner: host };
+      }
+      owner?.toggleAttribute("data-broadcast-highlight", true);
+      return { range, owner };
+    });
+    ranges.set(root, painted);
+  }
+
+  function flush() {
+    for (const table of dirtyTables) {
+      const before = headings.get(table);
+      const after = readHeadings(table);
+      headings.set(table, after);
+      // The first time a table is seen, its cells are already queued.
+      if (before && before.labels.join("\n") !== after.labels.join("\n")) {
+        for (const row of table.rows) if (row !== after.row) visit(row);
+      }
+    }
+    const code = new Map<Element, ScannedText>();
+    for (const [pre, lines] of dirtyCode) {
+      const content = pre.isConnected && hasLines(pre) ? codeBlockText(pre) : null;
+      if (content) {
+        code.set(pre, content);
+        if (!wholeCode.has(pre)) pre.querySelectorAll(".line").forEach(clearRanges);
+        wholeCode.add(pre);
+      } else {
+        for (const line of lines) dirty.add(line);
+        if (wholeCode.delete(pre)) {
+          clearRanges(pre);
+          for (const line of pre.querySelectorAll(".line")) dirty.add(line);
+        }
+      }
+    }
+    for (const root of dirty) clearRanges(root);
+    for (const root of dirty) if (root.isConnected) scan(root, inlineText(root));
+    for (const [pre, content] of code) scan(pre, content);
     markEditors();
     dirty.clear();
+    dirtyCode.clear();
+    dirtyTables.clear();
   }
 
   function scanField(node: Node) {
@@ -160,7 +297,7 @@ export function maskBroadcastText(doc: Document) {
       "value" in node &&
       typeof node.value === "string"
     ) {
-      node.toggleAttribute("data-broadcast-mask", node.value.search(sensitive) >= 0);
+      node.toggleAttribute("data-broadcast-mask", find(node.value).length > 0);
     }
   }
   function visit(root: Node) {
@@ -242,9 +379,34 @@ export function useBroadcastModeEnabled() {
   return !hydrated || enabled;
 }
 
+const allTypes = BROADCAST_GROUPS.flatMap((group) => group.types.map((type) => type.id));
+let shared: { key: string; find: BroadcastDetector } | undefined;
+
+/** One detector for every window, rebuilt only when what it looks for changes. */
+function sharedDetector(types: typeof allTypes, words: ReadonlyArray<string>) {
+  const key = JSON.stringify([types, words]);
+  if (shared?.key !== key) {
+    shared = { key, find: createBroadcastDetector(new Set(types), words) };
+  }
+  return shared.find;
+}
+
+function selectDetector(settings: ClientSettings) {
+  if (!settings.broadcastMode) return null;
+  const locked = broadcastPackTypes(settings.broadcastPacks);
+  return sharedDetector(
+    allTypes.filter((type) => locked.has(type) || settings.broadcastTypes.includes(type)),
+    settings.broadcastWords,
+  );
+}
+
+// Until the saved choices are known, hide every type.
+const selectEverything = () => sharedDetector(allTypes, []);
+
 export function useBroadcastMode(view: Window) {
-  const enabled = useBroadcastModeEnabled();
+  const hydrated = useClientSettingsHydrated();
+  const find = useClientSettings(hydrated ? selectDetector : selectEverything);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- register highlights in each window before it paints
-  useLayoutEffect(() => (enabled ? maskBroadcastText(view.document) : undefined), [enabled, view]);
-  return enabled;
+  useLayoutEffect(() => (find ? maskBroadcastText(view.document, find) : undefined), [find, view]);
+  return find !== null;
 }

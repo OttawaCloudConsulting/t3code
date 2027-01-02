@@ -1,4 +1,6 @@
 import type { ComposerFileAttachment } from "../composerDraftStore";
+import { createBroadcastDetector } from "@t3tools/client-runtime/broadcast";
+import { broadcastPackTypes } from "@t3tools/client-runtime/broadcast-catalog";
 import { formatInlineContextReference } from "@t3tools/client-runtime/composer-editor/inline-context-references";
 import { fileContextReference } from "../lib/composerContextRecords";
 import {
@@ -1532,7 +1534,10 @@ describe.each([true, false])("Broadcast mode (CSS highlights: %s)", (highlights)
     const reopened = name === "reopened";
     using _highlights = highlights ? undefined : vi.spyOn(CSS, "highlights", "get");
     _highlights?.mockReturnValue(undefined as never);
-    const stop = maskBroadcastText(document);
+    const stop = maskBroadcastText(
+      document,
+      createBroadcastDetector(broadcastPackTypes(["basic"]), []),
+    );
     let mutations = 0;
     // Stops masking after a runaway, so a regression fails here instead of freezing the page.
     const watch = new MutationObserver((changes) => {

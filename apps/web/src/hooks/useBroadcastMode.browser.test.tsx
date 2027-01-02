@@ -1,5 +1,7 @@
 import "~/index.css";
 
+import { createBroadcastDetector, type BroadcastDetector } from "@t3tools/client-runtime/broadcast";
+import { broadcastPackTypes } from "@t3tools/client-runtime/broadcast-catalog";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ComponentProps, ReactNode } from "react";
 import { expect, it, vi } from "vite-plus/test";
@@ -15,6 +17,13 @@ import { ThreadSearchMatchExcerpt } from "../components/ThreadSearchMatch";
 import { MiddleTruncate } from "../components/ui/middle-truncate";
 import { maskBroadcastText } from "./useBroadcastMode";
 
+const findBasic = createBroadcastDetector(broadcastPackTypes(["basic"]), []);
+
+const maskedTexts = () =>
+  Array.from(CSS.highlights.get("broadcast") ?? [], (range) =>
+    range.startContainer.textContent?.slice(range.startOffset, range.endOffset),
+  );
+
 it("keeps composer chip labels separate from the prompt when masking prices", async () => {
   const editor = document.createElement("div");
   editor.className = "composer-tiptap";
@@ -22,7 +31,7 @@ it("keeps composer chip labels separate from the prompt when masking prices", as
   editor.innerHTML = '<p><span contenteditable="false"><button>1:07</button></span> </p>';
   document.body.append(editor);
   using _editor = { [Symbol.dispose]: () => editor.remove() };
-  const stop = maskBroadcastText(document);
+  const stop = maskBroadcastText(document, findBasic);
   using _mask = { [Symbol.dispose]: () => stop?.() };
   const paragraph = editor.querySelector("p")!;
   const label = editor.querySelector("button")!;
@@ -55,7 +64,7 @@ it("masks pasted and streamed credentials without editing the underlying message
   const field = document.createElement("input");
   document.body.append(field);
   using _field = { [Symbol.dispose]: () => field.remove() };
-  const stop = maskBroadcastText(document);
+  const stop = maskBroadcastText(document, findBasic);
   using _mask = { [Symbol.dispose]: () => stop?.() };
   const expectFieldMasked = (masked: boolean) =>
     vi.waitFor(() => expect(field.hasAttribute("data-broadcast-mask")).toBe(masked));
@@ -200,7 +209,7 @@ it.each<{ name: string; ui: ReactNode; split: string; masked: string }>([
     masked: "contact-demo@my-company.org",
   },
 ])("masks a secret split across elements in $name", async ({ ui, split, masked }) => {
-  const stop = maskBroadcastText(document);
+  const stop = maskBroadcastText(document, findBasic);
   using _mask = { [Symbol.dispose]: () => stop?.() };
   await using screen = await render(ui);
   await vi.waitFor(() => expect(screen.container.querySelector(split)).not.toBeNull());
@@ -211,3 +220,79 @@ it.each<{ name: string; ui: ReactNode; split: string; masked: string }>([
     expect(ranges.join("")).toBe(masked);
   });
 });
+
+it("finds table cells by their column heading, also when the heading changes", async () => {
+  const find: BroadcastDetector = (text, context) =>
+    context?.label === "Patient" ? [[0, text.length]] : [];
+  const host = document.createElement("div");
+  host.innerHTML = `<table><thead><tr><th>Patient</th><th>Visits</th></tr></thead>
+    <tbody><tr><td>Ann</td><td>3</td></tr><tr><td colspan="2">Total</td></tr></tbody></table>`;
+  document.body.append(host);
+  using _host = { [Symbol.dispose]: () => host.remove() };
+  const stop = maskBroadcastText(document, find);
+  using _mask = { [Symbol.dispose]: () => stop?.() };
+  expect(maskedTexts()).toEqual(["Ann"]);
+
+  const [first, second] = host.querySelectorAll("th");
+  first!.firstChild!.nodeValue = "Visits";
+  second!.textContent = "Patient";
+  await vi.waitFor(() => expect(maskedTexts()).toEqual(["3"]));
+
+  const head = host.querySelector("thead")!;
+  head.remove();
+  await vi.waitFor(() => expect(maskedTexts()).toEqual([]));
+  host.querySelector("table")!.prepend(head);
+  await vi.waitFor(() => expect(maskedTexts()).toEqual(["3"]));
+});
+
+it.each([true, false])(
+  "finds a secret that spans lines of a code block (CSS highlights: %s)",
+  async (highlights) => {
+    const find: BroadcastDetector = (text) =>
+      Array.from(text.matchAll(/BEGIN[^]*?END/g), (match) => [
+        match.index,
+        match.index + match[0].length,
+      ]);
+    using _highlights = highlights ? undefined : vi.spyOn(CSS, "highlights", "get");
+    _highlights?.mockReturnValue(undefined as never);
+    const masked = () =>
+      highlights
+        ? maskedTexts().filter((text) => text !== "\n")
+        : Array.from(
+            document.querySelectorAll(".line[data-broadcast-mask]"),
+            (line) => line.textContent,
+          );
+    const pre = document.createElement("pre");
+    const code = document.createElement("code");
+    pre.append(code);
+    const addLine = (text: string) => {
+      const line = document.createElement("span");
+      line.className = "line";
+      const token = document.createElement("span");
+      token.textContent = text;
+      line.append(token);
+      if (code.firstChild) code.append("\n");
+      code.append(line);
+      return line;
+    };
+    addLine("key:");
+    addLine("BEGIN");
+    document.body.append(pre);
+    using _pre = { [Symbol.dispose]: () => pre.remove() };
+    const stop = maskBroadcastText(document, find);
+    using _mask = { [Symbol.dispose]: () => stop?.() };
+    expect(masked()).toEqual([]);
+
+    addLine("abc");
+    const end = addLine("END");
+    await vi.waitFor(() => expect(masked()).toEqual(["BEGIN", "abc", "END"]));
+
+    // A long block is scanned line by line.
+    const long = addLine(`BEGIN${"x".repeat(20_000)}END`);
+    await vi.waitFor(() => expect(masked()).toEqual([long.textContent]));
+    long.remove();
+    await vi.waitFor(() => expect(masked()).toEqual(["BEGIN", "abc", "END"]));
+    end.remove();
+    await vi.waitFor(() => expect(masked()).toEqual([]));
+  },
+);
