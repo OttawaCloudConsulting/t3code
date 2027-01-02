@@ -12,6 +12,7 @@ import { FileSearchResults } from "../components/chat/FileSearchResults";
 import { ShellCommandBlock } from "../components/chat/ShellCommandBlock";
 import { SnapShotAccessibilityData } from "../components/chat/SnapShotAttachmentDetails";
 import { V2ItemInspector } from "../components/chat/V2ItemInspector";
+import VirtualTablePreview from "../components/files/VirtualTablePreview";
 import { HighlightedSearchLine } from "../components/search/HighlightedSearchLine";
 import { ThreadSearchMatchExcerpt } from "../components/ThreadSearchMatch";
 import { MiddleTruncate } from "../components/ui/middle-truncate";
@@ -348,6 +349,29 @@ it("hides a name in text that was already on the page before its label", async (
   expect(maskedTexts()).toEqual([]);
   const record = document.createElement("p");
   record.textContent = "Patient: Ann Lee";
+  using _record = { [Symbol.dispose]: () => record.remove() };
   note.after(record);
   await vi.waitFor(() => expect(maskedTexts()).toEqual(["Ann Lee", "Ann Lee"]));
+});
+
+it("finds cells of a CSV table by their column heading", async () => {
+  const find = createBroadcastDetector(broadcastPackTypes(["pci"]), []);
+  const stop = maskBroadcastText(document, find);
+  using _mask = { [Symbol.dispose]: () => stop?.() };
+  const rows = [
+    ["Order", "Cardholder", "CVV"],
+    ["1000", "Ann Lee", "123"],
+  ];
+  await using _screen = await render(
+    <div className="flex h-60 w-200 flex-col">
+      <VirtualTablePreview
+        name="orders.csv"
+        count={2}
+        columns={3}
+        header={rows[0]}
+        getRows={() => rows}
+      />
+    </div>,
+  );
+  await vi.waitFor(() => expect(maskedTexts().sort()).toEqual(["123", "Ann Lee"]));
 });

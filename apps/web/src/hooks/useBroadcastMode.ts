@@ -228,6 +228,9 @@ export function maskBroadcastText(doc: Document, find: BroadcastDetector) {
   }
 
   function columnHeading(root: Node) {
+    // A table drawn without <table> names each cell's column itself.
+    const named = isElementOfAnyWindow(root) && root.getAttribute("data-broadcast-label");
+    if (named) return named;
     const cell = isElementOfAnyWindow(root)
       ? root.closest<HTMLTableCellElement>("td, th")
       : undefined;

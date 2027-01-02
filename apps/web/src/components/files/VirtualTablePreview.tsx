@@ -413,6 +413,9 @@ function RowPage(
                 key={column}
                 role={props.source ? undefined : "cell"}
                 aria-colindex={props.source ? undefined : column + 1}
+                data-broadcast-label={
+                  props.source ? undefined : (props.header ?? props.getRows(0)?.[0])?.[column]
+                }
                 className={
                   props.source
                     ? `min-w-0 flex-1 px-3 py-1 ${props.wrap ? "whitespace-pre-wrap break-words" : "whitespace-pre"}`
